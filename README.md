@@ -8,10 +8,16 @@
   <a href="https://github.com/jupiterorbita/scrollmap/releases/latest/download/scrollmap.zip"><b>⬇ Download for Chrome</b></a>
   &nbsp;·&nbsp; <a href="#install">How to install</a>
   &nbsp;·&nbsp; <a href="https://github.com/jupiterorbita/scrollmap/releases">All releases</a>
-  &nbsp;·&nbsp; <a href="media/demo.mp4">Watch the video</a>
 </p>
 
+https://github.com/user-attachments/assets/fb4e721c-0630-47d8-bbbb-4afd1eef6297
+
+<details>
+<summary>Video not playing? See the short GIF version</summary>
+
 ![Hovering over the scrollbar opens a small map of the page. Pointing at it names a section, and clicking jumps there.](media/demo.gif)
+
+</details>
 
 ## Why
 
