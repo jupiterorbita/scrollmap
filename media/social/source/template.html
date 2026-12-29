@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Scrollmap share images</title>
+<!--
+  The source of the share images in this folder. Change the words or colours here, open the file in
+  Chrome, and capture each .card with DevTools: right-click the element, "Capture node screenshot".
+  The font is Inter (rsms.me/inter); without it, your system font is used.
+-->
+<style>
+  body { margin: 40px; background: #888; display: grid; gap: 40px; justify-items: start; }
+  .card {
+    position: relative; overflow: hidden; box-sizing: border-box; color: #fff;
+    width: var(--w); height: var(--h);
+    background: linear-gradient(140deg, #14213d 10%, #1b3266 60%, #24509a);
+    font-family: "Inter Display", Inter, system-ui, sans-serif;
+  }
+  .words { position: absolute; }
+  .logo { display: block; width: var(--logo); height: var(--logo); }
+  h1 { margin: .3em 0 0; font-size: var(--name); line-height: 1; letter-spacing: -.035em; font-weight: 700; }
+  .line { margin: .5em 0 0; font-size: var(--line); line-height: 1.22; letter-spacing: -.012em; font-weight: 500; color: #dbe6fb; }
+  .facts { margin: 1.3em 0 0; font-size: var(--small); line-height: 1.5; font-weight: 500; color: #9db4e0; }
+  .window { position: absolute; border-radius: var(--round); overflow: hidden; box-shadow: 0 0 0 1px #ffffff2e, 0 30px 80px #060a18a6; background: #e9edf5; }
+  .window::before {
+    content: ""; display: block; height: var(--bar);
+    background: radial-gradient(circle at calc(var(--bar) * .6) 50%, #ff6b5e calc(var(--bar) * .15), #0000 calc(var(--bar) * .17)),
+      radial-gradient(circle at calc(var(--bar) * 1.15) 50%, #f7bd45 calc(var(--bar) * .15), #0000 calc(var(--bar) * .17)),
+      radial-gradient(circle at calc(var(--bar) * 1.7) 50%, #5ec46a calc(var(--bar) * .15), #0000 calc(var(--bar) * .17));
+  }
+  .window img { display: block; width: 100%; }
+
+  #github-social-preview { --w: 1280px; --h: 640px; --logo: 92px; --name: 92px; --line: 35px; --small: 21px; --bar: 30px; --round: 14px; }
+  #github-social-preview .words { left: 72px; top: 118px; }
+  #github-social-preview .window { right: 64px; top: 58px; width: 584px; }
+
+  #post-wide { --w: 1600px; --h: 900px; --logo: 124px; --name: 124px; --line: 47px; --small: 27px; --bar: 38px; --round: 18px; }
+  #post-wide .words { left: 90px; top: 196px; }
+  #post-wide .window { right: 78px; top: 113px; width: 774px; }
+
+  #post-square { --w: 1080px; --h: 1080px; --logo: 104px; --name: 104px; --line: 41px; --small: 25px; --bar: 38px; --round: 18px; }
+  #post-square .words { left: 72px; top: 66px; right: 72px; }
+  #post-square .logo { position: absolute; }
+  #post-square h1 { margin: 0 0 0 128px; line-height: 104px; }
+  #post-square .line { margin-top: .75em; }
+  #post-square .facts { position: absolute; top: 916px; margin: 0; }
+  #post-square .window { left: 72px; right: 72px; top: 276px; }
+
+  #story { --w: 1080px; --h: 1920px; --logo: 150px; --name: 136px; --line: 58px; --small: 33px; --bar: 44px; --round: 22px; }
+  #story .words { left: 90px; top: 225px; right: 60px; }
+  #story .facts { position: absolute; top: 1420px; margin: 0; }
+  #story .window { left: 90px; right: 90px; top: 810px; height: 790px; }
+</style>
+</head>
+<body>
+  <section class="card" id="github-social-preview">
+    <div class="words"><img class="logo" src="../logo/scrollmap-logo.svg" alt=""><h1>Scrollmap</h1>
+      <p class="line">The whole page,<br>next to your scrollbar.</p><p class="facts">Free and open source, for Chrome.<br>Nothing leaves your browser.</p></div>
+    <div class="window"><img src="screens/preview.png" alt=""></div>
+  </section>
+  <section class="card" id="post-wide">
+    <div class="words"><img class="logo" src="../logo/scrollmap-logo.svg" alt=""><h1>Scrollmap</h1>
+      <p class="line">The whole page,<br>next to your scrollbar.</p><p class="facts">Free and open source, for Chrome.<br>Nothing leaves your browser.</p></div>
+    <div class="window"><img src="screens/wide.png" alt=""></div>
+  </section>
+  <section class="card" id="post-square">
+    <div class="words"><img class="logo" src="../logo/scrollmap-logo.svg" alt=""><h1>Scrollmap</h1>
+      <p class="line">The whole page, next to your scrollbar.</p><p class="facts">Free and open source, for Chrome. Nothing leaves your browser.</p></div>
+    <div class="window"><img src="screens/square.png" alt=""></div>
+  </section>
+  <section class="card" id="story">
+    <div class="words"><img class="logo" src="../logo/scrollmap-logo.svg" alt=""><h1>Scrollmap</h1>
+      <p class="line">The whole page,<br>next to your scrollbar.</p><p class="facts">Free and open source, for Chrome.<br>Nothing leaves your browser.</p></div>
+    <div class="window"><img src="screens/story.png" alt=""></div>
+  </section>
+</body>
+</html>

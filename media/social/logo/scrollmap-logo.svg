@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Scrollmap">
+  <rect x="40" y="40" width="944" height="944" rx="210" fill="#0d1730"/>
+  <g fill="#8ea2c6">
+    <rect x="170" y="152" width="350" height="76" rx="38"/>
+    <rect x="170" y="292" width="230" height="76" rx="38"/><rect x="450" y="292" width="170" height="76" rx="38"/>
+    <rect x="170" y="662" width="390" height="76" rx="38"/>
+    <rect x="170" y="792" width="160" height="76" rx="38"/><rect x="380" y="792" width="220" height="76" rx="38"/>
+  </g>
+  <rect x="130" y="420" width="530" height="190" rx="50" fill="#2f7cf6"/>
+  <rect x="190" y="480" width="370" height="70" rx="35" fill="#fff"/>
+  <rect x="760" y="150" width="110" height="724" rx="55" fill="#33456b"/>
+  <rect x="760" y="400" width="110" height="230" rx="55" fill="#fff"/>
+</svg>
