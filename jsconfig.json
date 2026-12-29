@@ -1,0 +1,11 @@
+{
+  "compilerOptions": {
+    "checkJs": true,
+    "noEmit": true,
+    "target": "ESNext",
+    "module": "ESNext",
+    "lib": ["ESNext", "DOM", "DOM.Iterable", "WebWorker.ImportScripts"],
+    "types": ["chrome"]
+  },
+  "include": ["src", "types.d.ts"]
+}

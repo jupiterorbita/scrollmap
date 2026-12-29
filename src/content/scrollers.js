@@ -1,0 +1,114 @@
+/**
+ * SCROLLERS: finds what can scroll, and where its scrollbar is.
+ *
+ * A "scroller" is the element that scrolls: the page itself, or a panel inside it (as in
+ * Gmail or chat apps). The rest of the code treats both the same way.
+ */
+
+/**
+ * @typedef {object} ScrollerBox  Visible area of a scroller, in viewport coordinates.
+ * @property {number} left
+ * @property {number} top
+ * @property {number} width     Without the scrollbar.
+ * @property {number} height
+ * @property {number} right     Outer edge of the scrollbar.
+ * @property {number} bar       Scrollbar width; the hover strip's width if the bar takes no space.
+ */
+
+const Scrollers = (() => {
+  const { MIN_RATIO, MIN_PANEL, EDGE_STRIP } = CONFIG;
+
+  /** The element that scrolls the page as a whole. */
+  const page = () => document.scrollingElement || document.documentElement;
+
+  /** @param {Element} el */
+  const isPage = (el) => el === page();
+
+  /** The next element out, stepping through slots and shadow roots. @param {Element} el @returns {Element|null} */
+  const parentOf = (el) => el.assignedSlot || el.parentElement || /** @type {ShadowRoot} */ (el.getRootNode()).host || null;
+
+  /** @param {Element} el */
+  const isTall = (el) => el.scrollHeight > el.clientHeight * MIN_RATIO;
+
+  /** False for apps that lock the page with overflow: hidden and scroll a panel instead. */
+  function pageScrolls() {
+    if (!isTall(page())) return false;
+    const html = getComputedStyle(document.documentElement).overflowY;
+    if (html === 'hidden' || html === 'clip') return false;
+    return !(html === 'visible' && document.body && getComputedStyle(document.body).overflowY === 'hidden');
+  }
+
+  /** @param {Element} el */
+  function isScrollablePanel(el) {
+    if (el.tagName === 'TEXTAREA' || el.clientHeight < MIN_PANEL || el.clientWidth < MIN_PANEL) return false;
+    if (el.scrollHeight <= el.clientHeight || isPage(el)) return false;
+    const style = getComputedStyle(el);
+    return ['auto', 'scroll', 'overlay'].includes(style.overflowY) && style.scrollbarWidth !== 'none';
+  }
+
+  /** Whether this scroller should get a map at all. @param {Element} el */
+  const deservesMap = (el) => (isPage(el) ? pageScrolls() : isTall(el) && isScrollablePanel(el));
+
+  /** @param {Element} el @returns {ScrollerBox} */
+  function boxOf(el) {
+    if (isPage(el)) {
+      const bar = innerWidth - el.clientWidth;
+      return { left: 0, top: 0, width: el.clientWidth, height: el.clientHeight, right: innerWidth, bar: bar || EDGE_STRIP };
+    }
+    const rect = el.getBoundingClientRect();
+    const style = getComputedStyle(el);
+    const borderLeft = parseFloat(style.borderLeftWidth), borderRight = parseFloat(style.borderRightWidth);
+    const bar = Math.round(/** @type {HTMLElement} */ (el).offsetWidth - el.clientWidth - borderLeft - borderRight);
+    return {
+      left: rect.left + borderLeft,
+      top: rect.top + el.clientTop,
+      width: el.clientWidth,
+      height: el.clientHeight,
+      right: rect.right - borderRight,
+      bar: bar > 0 ? bar : EDGE_STRIP,
+    };
+  }
+
+  /** Add this to a viewport position to get a position in the scroller's content. @param {Element} el */
+  function contentOrigin(el) {
+    if (isPage(el)) return { x: el.scrollLeft, y: el.scrollTop };
+    const rect = el.getBoundingClientRect();
+    return { x: el.scrollLeft - rect.left - el.clientLeft, y: el.scrollTop - rect.top - el.clientTop };
+  }
+
+  // The panels around the pointer. Pointer moves are frequent and mostly stay on one element,
+  // so the last answer is kept.
+  /** @type {Element|null} */ let lastTarget = null;
+  /** @type {Element[]} */ let lastPanels = [];
+  function panelsAround(target) {
+    if (target === lastTarget) return lastPanels;
+    lastTarget = target;
+    lastPanels = [];
+    for (let el = target; el && el !== document.documentElement; el = parentOf(el)) {
+      if (isScrollablePanel(el)) lastPanels.push(el);
+    }
+    return lastPanels;
+  }
+
+  /**
+   * The scroller whose scrollbar is at this point, if any.
+   * @param {number} x @param {number} y
+   * @param {EventTarget} target  The innermost element under the pointer.
+   * @returns {Element|null}
+   */
+  function withBarAt(x, y, target) {
+    const isOnBar = (el) => {
+      const box = boxOf(el);
+      return x <= box.right && x >= box.right - box.bar && y >= box.top && y <= box.top + box.height;
+    };
+    // The distance check comes first because it costs nothing.
+    if (innerWidth - x <= 24 && pageScrolls() && isOnBar(page())) return page();
+    if (!(target instanceof Element)) return null;
+    return panelsAround(target).find((el) => el.isConnected && isTall(el) && isOnBar(el)) || null;
+  }
+
+  /** Drop references to page elements. */
+  const forget = () => { lastTarget = null; lastPanels = []; };
+
+  return { page, isPage, parentOf, deservesMap, boxOf, contentOrigin, withBarAt, forget };
+})();
