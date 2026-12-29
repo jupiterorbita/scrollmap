@@ -5,7 +5,7 @@
   Free, open source, and nothing leaves your browser.
 </p>
 <p align="center">
-  <a href="https://github.com/jupiterorbita/scrollmap/releases/download/v2.0.0/scrollmap-2.0.0.zip"><b>⬇ Download for Chrome</b></a>
+  <a href="https://github.com/jupiterorbita/scrollmap/releases/latest/download/scrollmap.zip"><b>⬇ Download for Chrome</b></a>
   &nbsp;·&nbsp; <a href="#install">How to install</a>
   &nbsp;·&nbsp; <a href="https://github.com/jupiterorbita/scrollmap/releases">All releases</a>
   &nbsp;·&nbsp; <a href="media/demo.mp4">Watch the video</a>
@@ -34,7 +34,7 @@ It only shows up when you hover over the scrollbar, and goes away when you leave
 
 ## Install
 
-1. **[Download Scrollmap 2.0.0](https://github.com/jupiterorbita/scrollmap/releases/download/v2.0.0/scrollmap-2.0.0.zip)** and unzip it somewhere you will keep it. Chrome runs it from that folder.
+1. **[Download scrollmap.zip](https://github.com/jupiterorbita/scrollmap/releases/latest/download/scrollmap.zip)** and unzip it somewhere you will keep it. Chrome runs it from that folder.
 2. Open `chrome://extensions` and turn on **Developer mode** (top right).
 3. Click **Load unpacked** and choose the unzipped folder, the one with `manifest.json` in it.
 4. Refresh any tabs you already had open. Then hover over the scrollbar of a long page.
