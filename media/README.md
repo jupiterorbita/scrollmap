@@ -11,9 +11,17 @@ Pictures and video of Scrollmap. None of this is part of the extension, and Chro
 | `social/logo/` | SVG, 512 px PNG | The logo |
 | `social/source/template.html` | | Where the share images come from. Edit the words or colours there |
 | `demo.mp4` | 1920 × 1080 | The feature video in full quality |
-| `demo.gif` | | The short version, shown when the video does not play |
+| `demo.gif` | | The short version, at the top of the main README. It plays by itself |
 | `*.png` | 1280 × 800 | Screenshots |
 
 The website in the pictures is made up. The map in them is the real extension.
 
-GitHub does not play videos that are stored in a repository. The one in the main README is a smaller copy of `demo.mp4`, uploaded through the attachment box in GitHub's README editor. To replace it, upload the new file there and swap the link.
+## Putting the video back in the main README
+
+GitHub does not play videos that are stored in a repository, only ones uploaded through its editor. A smaller copy of `demo.mp4` is already uploaded. To show it, put this address on a line of its own in `README.md`, in place of the GIF:
+
+```
+https://github.com/user-attachments/assets/fb4e721c-0630-47d8-bbbb-4afd1eef6297
+```
+
+Visitors have to press play, because GitHub does not allow videos to start by themselves. For a new video, drag the file into GitHub's README editor and use the address it gives you.
