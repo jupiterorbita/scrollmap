@@ -40,7 +40,6 @@ The reasoning behind the bands is in [docs/v2-plan.md](docs/v2-plan.md).
 | `src/content/find-box.js` | The search box for Ctrl+F, and the colours of its matches on the page |
 | `src/content/way-back.js` | Remembers where the user was before a jump |
 | `src/content/themes.js` | The colours of the themes |
-| `src/content/frames.js` | The frames, drawn as SVG |
 | `src/content/map-element.js` | Its HTML and CSS |
 | `src/content/page-reader.js` | Page content to shapes |
 | `src/content/painter.js` | Shapes to pixels |
@@ -60,7 +59,7 @@ Chrome does not support `import` in content scripts listed in the manifest. Inst
    ```js
    {
      key: 'mapWidth',
-     group: 'appearance',      // or 'behaviour', 'style'
+     group: 'appearance',      // or 'behaviour'
      type: 'range',            // or 'toggle', 'select'
      default: 120,             // must match how things work today
      min: 80, max: 240, step: 10, unit: 'px',

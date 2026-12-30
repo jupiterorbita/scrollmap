@@ -1,15 +1,15 @@
 /**
- * THEMES: the colours of everything around the picture of the page: the edge, the frame, the
+ * THEMES: the colours of everything around the picture of the page: the edge, the
  * "you are here" box, the labels, and a light tint. The picture itself keeps the page's colours.
  *
  * To add a theme, add it here and, under the same name, to the options in shared/settings.js.
  */
 /**
  * @typedef {object} Theme
- * @property {string} light   The three steps of the gradient; frames look like metal through them.
+ * @property {string} light   The three steps of the gradient.
  * @property {string} mid
  * @property {string} dark
- * @property {string} accent  The box, and the gems and lights of a frame. Needs 3:1 against white.
+ * @property {string} accent  The box. Needs 3:1 against white.
  * @property {string} ink     Behind white text, so it has to be dark.
  */
 const Themes = (() => {

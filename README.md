@@ -44,12 +44,12 @@ It also **remembers**: some pages remove content when you scroll past it. The ma
 |---|---|
 | ![The search box beside the map, with every match marked on both](media/search.png) | ![An arrow on the map, labelled Back to where you were](media/way-back.png) |
 | **Search with Ctrl+F.** Every match shows on the map and on the page as you type. | **Way back.** After a jump, an arrow marks where you were. Click it to return. |
-| ![The Glass look](media/glass.png) | ![The three groups of settings](media/settings.png) |
+| ![The Glass look](media/glass.png) | ![The two groups of settings](media/settings.png) |
 | **Glass.** A floating, frosted map. Or make the classic one see-through. | **Your choice.** Or switch it off for just the site you are on. |
 
-![Six maps up close, each with another theme or frame](media/styles.png)
+![Six maps up close, one in each theme](media/styles.png)
 
-**Themes and frames.** Six quiet colour themes, and three frames from a thin line to fantasy metal and sci-fi armour. You can also make the map wider or narrower, and let endless pages fade out softly.
+**Themes.** Six quiet ones, for the edge, the box and the labels. You can also make the map wider or narrower.
 
 **And it stays light.** No libraries. It draws nothing until you first use it, then only redraws what changed.
 
@@ -88,8 +88,6 @@ Click the Scrollmap icon in the toolbar. (Not there? Click the puzzle piece, the
 | Width | 100% | From 80% to 150%. The whole map scales, so wider is also taller |
 | Highlight | Words | *Words and band* adds a soft band across the map at every match |
 | Theme | None | Slate, Sand, Dusk, Moss, Ember or Frost |
-| Frame | None | *Fine line*, *Relic* or *Plate*, in the colours of the theme. With Glass, the frame replaces its edge |
-| Soft end | off | Endless pages fade out instead of being cut. Most pages only show that they are endless once they have loaded more |
 
 ### Keys in the search box
 

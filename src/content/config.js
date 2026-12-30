@@ -11,8 +11,6 @@ const CONFIG = Object.freeze({
   EDGE_STRIP: 14,             // px at the edge that count as the scrollbar when it auto-hides (macOS)
   LABEL_WIDTH: 280,           // px; longest section label
   GLASS_GAP: 8,               // px around the map in the Glass look
-  FRAME_WIDTH: 7,             // px
-  FRAME_GAP: 10,              // px around a framed map; ornaments stick out of the frame a little
   MIN_VIEW_BOX: 8,            // px; smallest height of the blue "you are here" box
 
   // What deserves a map
@@ -56,7 +54,5 @@ const CONFIG = Object.freeze({
 
   ACCENT: '#2f7cf6',
   FEED_FADE: 48,              // px; fade at the end of an endless feed
-  SOFT_END: 44,               // px; how far the soft end goes on below the content
-  ENDED_AFTER: 4000,          // ms at the bottom of an endless page without anything new: that was all
   PLACEHOLDER: 'rgba(128,128,128,.25)',   // pictures not loaded yet, embedded frames
 });

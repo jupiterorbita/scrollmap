@@ -1,12 +1,10 @@
 # Changelog
 
-## 3.2.0 (2026-12-30)
+## 3.2.0 (2026-12-31)
 
 All of this is off until you turn it on. Without it, the map looks exactly as in 3.1.
 
 - **Themes:** Slate, Sand, Dusk, Moss, Ember and Frost colour the edge of the map, the box, the labels and a light tint.
-- **Frames:** Fine line, Relic (old metal with small gems) and Plate (armour with small lights), in the colours of the theme.
-- **Soft end:** on pages that keep loading more, the map fades out below the last part instead of being cut. If nothing more comes, the clean end returns.
 - **Width:** from 80% to 150%. The whole map scales, so a wider map is also taller.
 - When you change the looks in the popup, the page shows its map for a moment, so you see what you are choosing.
 - Every setting now also changes a map that is already open.

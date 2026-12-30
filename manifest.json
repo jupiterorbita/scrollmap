@@ -25,7 +25,6 @@
         "src/content/finder.js",
         "src/content/way-back.js",
         "src/content/themes.js",
-        "src/content/frames.js",
         "src/content/map-element.js",
         "src/content/find-box.js",
         "src/content/minimap.js",

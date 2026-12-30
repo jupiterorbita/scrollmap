@@ -105,7 +105,7 @@ async function start() {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     chrome.tabs.sendMessage(tab.id, 'preview').catch(() => {});     // not every page has Scrollmap
   };
-  for (const id of ['appearance', 'style']) document.getElementById(id).addEventListener('input', preview);
+  document.getElementById('appearance').addEventListener('input', preview);
 
   for (const d of Settings.DEFINITIONS) {
     const { row, update } = buildSetting(d);

@@ -347,13 +347,10 @@ test('the popup saves every setting and turns Scrollmap off and on', async () =>
   await popup.getByLabel('Look').selectOption('glass');
   await popup.getByLabel('Highlight').selectOption('band');
   await popup.getByLabel('Width').fill('120');
-  await popup.getByText('Style').click();
   await popup.getByLabel('Theme').selectOption('moss');
-  await popup.getByLabel('Frame').selectOption('relic');
-  await popup.getByLabel('Soft end').check();
   await popup.getByLabel('Scrollmap', { exact: true }).uncheck();
   await wait(150);
-  assert.deepEqual(await saved(), { enabled: false, transparency: 30, showOnScroll: true, refresh: 'static', animation: 'blur', look: 'glass', matchSelection: false, findBox: true, wayBack: true, marks: 'band', width: 120, theme: 'moss', frame: 'relic', softEnd: true });
+  assert.deepEqual(await saved(), { enabled: false, transparency: 30, showOnScroll: true, refresh: 'static', animation: 'blur', look: 'glass', matchSelection: false, findBox: true, wayBack: true, marks: 'band', width: 120, theme: 'moss' });
   assert.equal(await worker.evaluate(() => chrome.action.getBadgeText({})), 'off');
   assert.ok(await popup.getByLabel('Transparency').isDisabled());
 
@@ -365,7 +362,7 @@ test('the popup saves every setting and turns Scrollmap off and on', async () =>
   await hover(); assert.ok(await isShown(), 'back on without a reload');
 
   await popup.getByRole('button', { name: 'Reset to defaults' }).click(); await wait(150);
-  assert.deepEqual(await saved(), { enabled: true, transparency: 0, showOnScroll: false, refresh: '1000', animation: 'fade', look: 'classic', matchSelection: true, findBox: false, wayBack: false, marks: 'words', width: 100, theme: 'none', frame: 'none', softEnd: false });
+  assert.deepEqual(await saved(), { enabled: true, transparency: 0, showOnScroll: false, refresh: '1000', animation: 'fade', look: 'classic', matchSelection: true, findBox: false, wayBack: false, marks: 'words', width: 100, theme: 'none' });
   await popup.close();
 });
 
@@ -382,9 +379,6 @@ test('the popup fits in the 600 pixels that Chrome allows, with every note open'
   const heights = [await popup.evaluate(() => document.body.offsetHeight)];
   await popup.getByText('Appearance').click();
   await popup.getByText('A floating, frosted panel').waitFor();
-  heights.push(await popup.evaluate(() => document.body.offsetHeight));
-  await popup.getByText('Style').click();
-  await popup.getByLabel('Theme').waitFor();
   heights.push(await popup.evaluate(() => document.body.offsetHeight));
   await popup.close();
   await page.bringToFront();
@@ -817,7 +811,7 @@ test('setting: the glass look differs, and its gap to the scrollbar can be cross
   assert.ok(await isShown());
 });
 
-// ---------------------------------------------------------------- width, themes, frames and the soft end
+// ---------------------------------------------------------------- width and themes
 
 const mapBox = () => page.evaluate(() => document.querySelector('scroll-map')?.getBoundingClientRect().toJSON());
 
@@ -847,60 +841,6 @@ test('setting: every theme looks different, and shows at once', async () => {
   assert.equal(pictures.size, themes.length + 1);
   await set({ theme: 'none' }); await wait(150);
   assert.ok(pictures.has(await picture()), 'and back again');
-});
-
-for (const frame of ['line', 'relic', 'plate']) {
-  test(`setting: the ${frame} frame fits beside the scrollbar and stays out of the way`, async () => {
-    await set({ frame, look: 'glass' });
-    await visit('/article');
-    await hover();
-    assert.equal((await mapBox()).right, 1375);
-    const outside = (await page.screenshot({ clip: { x: 1385, y: 0, width: 15, height: 900 } })).toString('base64');
-    await page.mouse.move(1380, 400); await wait(300);
-    assert.ok(await isShown(), 'on the way to the map');
-    await page.mouse.move(1320, 400); await wait(150);
-    assert.ok(await label());
-    await page.mouse.click(1320, 400); await wait(150);
-    assert.ok(await scrollTop() > 1000);
-    await page.evaluate(() => scrollTo(0, 0)); await page.mouse.move(BAR, 400); await wait(300);
-    await set({ frame: 'none', look: 'classic' }); await wait(300);
-    assert.equal((await mapBox()).right, 1385);
-    assert.equal((await page.screenshot({ clip: { x: 1385, y: 0, width: 15, height: 900 } })).toString('base64'), outside, 'the scrollbar is not covered');
-  });
-}
-
-test('setting: an endless page gets a soft end once it has loaded more', async () => {
-  await set({ softEnd: true });
-  await visit('/feed');
-  await hover();
-  assert.equal(await part('more'), null, 'nothing tells that there is more yet');
-  await page.evaluate(() => scrollTo(0, 1e6)); await wait(1800);
-  await page.evaluate(() => scrollTo(0, 1e6)); await wait(1500);
-  assert.ok(await part('more'));
-  await page.mouse.click(MAP, 300); await wait(200);
-  assert.ok(await part('more'), 'also after jumping away');
-  await set({ softEnd: false }); await wait(200);
-  assert.equal(await part('more'), null);
-});
-
-test('the soft end goes when nothing more loads, and ordinary pages never have one', async () => {
-  await set({ softEnd: true });
-  await visit('/feed-ends');
-  await hover();
-  for (let i = 0; i < 3; i++) { await page.evaluate(() => scrollTo(0, 1e6)); await wait(1500); }
-  await page.evaluate(() => scrollTo(0, 1e6)); await wait(5500);
-  assert.equal(await part('more'), null, 'this was the end');
-  await visit('/article');
-  await hover();
-  await page.evaluate(() => scrollTo(0, 1e6)); await wait(1500);
-  assert.equal(await part('more'), null);
-});
-
-test('a page that says it is a feed has a soft end from the start', async () => {
-  await set({ softEnd: true });
-  await visit('/feed-announced');
-  await hover();
-  assert.ok(await part('more'));
 });
 
 test('a new look in the popup shows on the page for a moment', async () => {
