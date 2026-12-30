@@ -58,6 +58,11 @@ It also **remembers**: some pages remove content when you scroll past it. The ma
 
 Needs Chrome 129 or newer. Other Chromium browsers may work, but have not been tested.
 
+**Why are there two zip files?** Each [release](https://github.com/jupiterorbita/scrollmap/releases) has two, and since 3.1.0 they are identical, so download whichever you like:
+
+- `scrollmap.zip` always has the same name, so the download link on this page always gets the latest version.
+- The one with a number, such as `scrollmap-3.1.0.zip`, is for you if you keep several versions and want to tell them apart.
+
 **To update:** download the new zip, replace the files in the same folder, and click the reload arrow on the Scrollmap card in `chrome://extensions`.
 
 ## Settings
