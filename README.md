@@ -47,7 +47,7 @@ It also **remembers**: some pages remove content when you scroll past it. The ma
 | ![The Glass look](media/glass.png) | ![The three groups of settings](media/settings.png) |
 | **Glass.** A floating, frosted map. Or make the classic one see-through. | **Your choice.** Or switch it off for just the site you are on. |
 
-![Five maps with different themes and frames](media/styles.png)
+![Six maps up close, each with another theme or frame](media/styles.png)
 
 **Themes and frames.** Six quiet colour themes, and three frames from a thin line to fantasy metal and sci-fi armour. You can also make the map wider or narrower, and let endless pages fade out softly.
 
