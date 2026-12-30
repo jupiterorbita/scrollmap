@@ -8,6 +8,8 @@
 - **Changed:** the arrow back to where you were is now off by default. Turn on "Mark where you were" to use it.
 - The settings are in two groups, Behaviour and Appearance.
 
+This is the first public release since 2.0.0, so it also brings everything in 3.0.0 and 2.1.0 below.
+
 ## 3.0.0 (2026-12-30)
 
 - **Find on the map.** Select a word or phrase on the page, then open the map: every place it occurs is marked in orange, with the number of matches. On pages too long for the map, a strip along its edge shows the matches of the whole page. Click a mark to go there.

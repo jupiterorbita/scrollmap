@@ -1,0 +1,11 @@
+name: Idea
+description: Something Scrollmap could do, or do better
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like, and when would you use it?
+      description: Scrollmap stays small on purpose, so the "when" matters most.
+    validations:
+      required: true

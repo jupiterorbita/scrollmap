@@ -10,8 +10,8 @@ Pictures and video of Scrollmap. None of this is part of the extension, and Chro
 | `social/story.png` | 1080 × 1920 | Stories |
 | `social/logo/` | SVG, 512 px PNG | The logo |
 | `social/source/template.html` | | Where the share images come from. Edit the words or colours there |
-| `demo.mp4` | 1920 × 1080 | The feature video in full quality |
-| `demo.gif` | | The short version, at the top of the main README. It plays by itself |
+| `demo.mp4` | 1920 × 1080 | The feature video in full quality. It shows version 2.0 |
+| `demo.gif` | | The short film at the top of the main README, showing version 3.1. It plays by itself |
 | `*.png` | 1280 × 800 | Screenshots |
 
 The website in the pictures is made up. The map in them is the real extension.

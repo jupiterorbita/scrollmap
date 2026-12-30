@@ -1,0 +1,25 @@
+name: Something looks wrong
+description: The map is wrong, missing or in the way on some site
+labels: [bug]
+body:
+  - type: input
+    id: site
+    attributes:
+      label: Which site?
+      description: The address of the page. Leave out anything private.
+      placeholder: https://example.com/long-page
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: A screenshot helps a lot. You can paste it here.
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Scrollmap's is on its card in chrome://extensions. Chrome's is in chrome://version.
+      placeholder: Scrollmap 3.1.0, Chrome 159, Windows 11
