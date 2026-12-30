@@ -104,7 +104,7 @@ async function start() {
   for (const d of Settings.DEFINITIONS) {
     const { row, update } = buildSetting(d);
     updates[d.key] = update;
-    (d.key === 'enabled' ? master : settings).append(row);
+    (d.group ? document.getElementById(d.group) : master).append(row);
   }
 
   const showAll = () => {

@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.1.0 (2026-12-30)
+
+- **Search with Ctrl+F** (Cmd+F on a Mac). A new setting, off by default. It opens a search box beside the map, and every match shows on the map and on the page as you type. Enter and Shift+Enter go from match to match, Esc closes the box, and pressing Ctrl+F again opens Chrome's own search. Sites with a search of their own keep it.
+- **Highlight** is a new setting: mark just the words, as before, or add a soft band across the map.
+- Marking selected words can be switched off.
+- **Changed:** the arrow back to where you were is now off by default. Turn on "Mark where you were" to use it.
+- The settings are in two groups, Behaviour and Appearance.
+
 ## 3.0.0 (2026-12-30)
 
 - **Find on the map.** Select a word or phrase on the page, then open the map: every place it occurs is marked in orange, with the number of matches. On pages too long for the map, a strip along its edge shows the matches of the whole page. Click a mark to go there.

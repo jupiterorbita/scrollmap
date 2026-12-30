@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
-  <!-- popup.js fills #master and #settings from the list in shared/settings.js -->
+  <!-- popup.js fills #master, #behaviour and #appearance from the list in shared/settings.js -->
   <header>
     <img src="../../icons/icon-48.png" alt="" width="24" height="24">
     <div id="master"></div>
@@ -16,7 +16,12 @@
       <input id="site-switch" type="checkbox" role="switch">
     </div>
   </header>
-  <fieldset id="settings"><legend class="hidden">Settings</legend></fieldset>
+  <fieldset id="settings">
+    <legend class="hidden">Settings</legend>
+    <!-- The shared name keeps one of them open at a time, so that the popup stays short enough. -->
+    <details name="settings" open><summary>Behaviour</summary><div id="behaviour"></div></details>
+    <details name="settings"><summary>Appearance</summary><div id="appearance"></div></details>
+  </fieldset>
   <footer><button id="reset" type="button">Reset to defaults</button></footer>
   <script src="../shared/settings.js"></script>
   <script src="popup.js"></script>

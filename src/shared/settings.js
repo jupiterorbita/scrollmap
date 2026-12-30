@@ -14,6 +14,7 @@
  * @property {string} key       Name used in storage and in `Settings.values`.
  * @property {'toggle'|'range'|'select'} type
  * @property {boolean|number|string} default
+ * @property {'behaviour'|'appearance'} [group]  The part of the popup it is in.
  * @property {string} label     Shown in the popup.
  * @property {string} [help]    One short line under the label.
  * @property {number} [min]     Range only.
@@ -32,6 +33,10 @@
  * @property {string} refresh
  * @property {string} look
  * @property {string} animation
+ * @property {boolean} matchSelection
+ * @property {boolean} findBox
+ * @property {boolean} wayBack
+ * @property {string} marks
  * @property {string[]} offSites  Not in DEFINITIONS: a list, with a switch of its own in the popup.
  */
 
@@ -47,6 +52,7 @@ const Settings = (() => {
     },
     {
       key: 'transparency',
+      group: 'appearance',
       type: 'range',
       default: 0,
       min: 0,
@@ -58,6 +64,7 @@ const Settings = (() => {
     },
     {
       key: 'showOnScroll',
+      group: 'behaviour',
       type: 'toggle',
       default: false,
       label: 'Show while scrolling',
@@ -66,6 +73,7 @@ const Settings = (() => {
     {
       // Milliseconds between redraws while the page keeps changing, or 'static'.
       key: 'refresh',
+      group: 'behaviour',
       type: 'select',
       default: '1000',
       label: 'Update the map',
@@ -83,6 +91,7 @@ const Settings = (() => {
     },
     {
       key: 'look',
+      group: 'appearance',
       type: 'select',
       default: 'classic',
       label: 'Look',
@@ -94,6 +103,7 @@ const Settings = (() => {
     {
       // The lengths are in CONFIG.ANIMATION, under the same names.
       key: 'animation',
+      group: 'appearance',
       type: 'select',
       default: 'fade',
       label: 'Animation',
@@ -101,6 +111,41 @@ const Settings = (() => {
         { value: 'fade', label: 'Fade' },
         { value: 'blur', label: 'Blur in' },
         { value: 'instant', label: 'Instant' },
+      ],
+    },
+    {
+      key: 'matchSelection',
+      group: 'behaviour',
+      type: 'toggle',
+      default: true,
+      label: 'Mark selected words',
+      help: 'Select a word to see it all over the map.',
+    },
+    {
+      key: 'findBox',
+      group: 'behaviour',
+      type: 'toggle',
+      default: false,
+      label: 'Search with Ctrl+F',
+      help: 'On the map too. Press twice for Chrome\'s own.',
+    },
+    {
+      key: 'wayBack',
+      group: 'behaviour',
+      type: 'toggle',
+      default: false,
+      label: 'Mark where you were',
+      help: 'After a jump, an arrow takes you back.',
+    },
+    {
+      key: 'marks',
+      group: 'appearance',
+      type: 'select',
+      default: 'words',
+      label: 'Highlight',
+      options: [
+        { value: 'words', label: 'Words' },
+        { value: 'band', label: 'Words and band' },
       ],
     },
   ];

@@ -34,8 +34,12 @@ header {
 #site[hidden] { display: none; }
 #site label { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 450; }
 
-fieldset { margin: 0; padding: 4px 16px; border: 0; transition: opacity .15s; }
+fieldset { margin: 0; padding: 0 16px; border: 0; transition: opacity .15s; }
 fieldset:disabled { opacity: .45; }
+
+details + details { border-top: 1px solid var(--line); }
+summary { padding: 9px 0; font-weight: 650; }
+summary::marker { color: var(--soft); }
 
 /* One setting: label left, control right, help and note underneath. */
 .setting {
@@ -45,11 +49,10 @@ fieldset:disabled { opacity: .45; }
   column-gap: 14px;
 }
 /* Chrome cuts popups off at 600px, so everything has to fit in that. */
-fieldset .setting { padding: 9px 0; }
-fieldset .setting + .setting { border-top: 1px solid var(--line); }
+fieldset .setting { padding: 7px 0; }
+fieldset .setting { border-top: 1px solid var(--line); }
 .setting label { font-weight: 550; }
-.setting .help { grid-column: 1; margin: 1px 0 0; color: var(--soft); font-size: 12px; }
-.setting:has(select) .help { grid-column: 1 / -1; }
+.setting .help { grid-column: 1 / -1; margin: 1px 0 0; color: var(--soft); font-size: 12px; }
 .setting .note {
   grid-column: 1 / -1;
   margin: 6px 0 0;
@@ -98,7 +101,7 @@ input[type="checkbox"]::before {
 input[type="checkbox"]:checked { background: var(--accent); }
 input[type="checkbox"]:checked::before { translate: 14px; }
 
-:is(label, input, select, button):not(:disabled) { cursor: pointer; }
+:is(label, input, select, button, summary):not(:disabled) { cursor: pointer; }
 input[type="checkbox"]:disabled { opacity: .45; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 

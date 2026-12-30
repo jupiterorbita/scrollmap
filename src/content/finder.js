@@ -1,7 +1,8 @@
 /**
- * FINDER: finds every other place on the page where the selected text occurs.
+ * FINDER: finds every place on the page where a text occurs: what is typed in the search box
+ * (find-box.js) or, without that, what is selected.
  *
- * It only works while the map is open, and only if some text is selected. It searches what the
+ * It only works while the map is open, and only if there is something to find. It searches what the
  * page has loaded, ignoring upper and lower case, also across bold words and links ("light<b>house</b>")
  * but not from one paragraph into the next.
  */
@@ -12,17 +13,19 @@
  * @property {number} y
  * @property {number} w
  * @property {number} h
+ * @property {StaticRange} [range]  Only for the search box, which colours the match on the page.
  */
-/** @typedef {{query: string, matches: Match[]}} Found */
+/** @typedef {{query: string, matches: Match[], isDone: boolean}} Found  isDone is false while the search is on. */
 
 const Finder = (() => {
   const TYPING_TAGS = new Set(['TEXTAREA', 'SELECT', 'INPUT']);
 
   /** One search of one scroller. */
   class Search {
-    /** @param {Element} scroller @param {string} query */
-    constructor(scroller, query) {
+    /** @param {Element} scroller @param {string} query @param {boolean} withRanges */
+    constructor(scroller, query, withRanges) {
       this.scroller = scroller;
+      this.withRanges = withRanges;
       const escaped = query.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&');
       this.pattern = new RegExp(escaped.replace(/ /g, '\\s+'), 'giu');       // the page may break the line there
       this.start = Scrollers.isPage(scroller) ? document.body : scroller;
@@ -118,7 +121,9 @@ const Finder = (() => {
       const place = rect && el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && this.placeOf(el);
       if (!place) return;
       const { x, y, w, h } = Walking.cut(rect.left + this.origin.x, rect.top + this.origin.y + place.shiftY, rect.width, rect.height, place.clip);
-      if (w > 1 && h > 1) this.matches.push({ x, y, w, h });
+      if (w <= 1 || h <= 1) return;
+      const { range } = this;
+      this.matches.push(this.withRanges ? { x, y, w, h, range: new StaticRange(range) } : { x, y, w, h });
     }
 
     /**
@@ -149,11 +154,13 @@ const Finder = (() => {
     }
   }
 
-  // ------------------------------------------------------------------ following the selection
+  // ------------------------------------------------------------------ what to look for
 
   /** @type {{scroller: Element, onFound: (found: Found) => void}|null} */
   let following = null;
   let query = '';
+  /** @type {string|null} What is in the search box; null while that is closed. */
+  let typed = null;
   /** @type {TaskController|null} The search in progress, if any. */
   let searching = null;
   let timer = 0;
@@ -175,13 +182,14 @@ const Finder = (() => {
     stop();
     following = { scroller, onFound };
     document.addEventListener('selectionchange', onSelection);
-    onFound({ query: '', matches: [] });
+    onFound({ query: '', matches: [], isDone: true });
     updateQuery();
   }
 
   function stop() {
     following = null;
     query = '';
+    typed = null;
     document.removeEventListener('selectionchange', onSelection);
     clearTimeout(timer);
     timer = 0;
@@ -191,15 +199,26 @@ const Finder = (() => {
 
   /** A selection changes with every move of the mouse, so wait until it rests. */
   function onSelection() {
+    if (typed !== null) return;
     clearTimeout(timer);
     timer = setTimeout(() => { timer = 0; updateQuery(); }, CONFIG.FIND_DELAY);
   }
 
+  /** From the search box. @param {string|null} text */
+  function setTyped(text) {
+    if (!following) return;
+    typed = text;
+    clearTimeout(timer);
+    timer = setTimeout(() => { timer = 0; updateQuery(); }, text === null ? 0 : CONFIG.TYPING_DELAY);
+  }
+
   function updateQuery() {
-    const text = selectedText();
+    let text = '';
+    if (typed !== null) text = typed.trim() && typed.replace(/\s+/g, ' ');
+    else if (Settings.values.matchSelection) text = selectedText();
     if (text === query) return;
     query = text;
-    following.onFound({ query, matches: [] });
+    following.onFound({ query, matches: [], isDone: !query });
     if (query) search('user-visible');
     else searching?.abort();
   }
@@ -214,10 +233,10 @@ const Finder = (() => {
   async function search(priority) {
     searching?.abort();
     const task = searching = new TaskController({ priority });
-    const { scroller, onFound } = following, wanted = query;
+    const { scroller, onFound } = following, wanted = query, withRanges = typed !== null;
     try {
-      const { matches } = await Walking.inSlices(() => new Search(scroller, wanted), task.signal);
-      if (searching === task) onFound({ query: wanted, matches });
+      const { matches } = await Walking.inSlices(() => new Search(scroller, wanted, withRanges), task.signal);
+      if (searching === task) onFound({ query: wanted, matches, isDone: true });
     } catch (error) {
       if (error.name !== 'AbortError') throw error;      // the map closed, or the selection changed
     } finally {
@@ -226,5 +245,5 @@ const Finder = (() => {
     }
   }
 
-  return { follow, stop, searchAgain };
+  return { follow, stop, searchAgain, selectedText, setTyped };
 })();

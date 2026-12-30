@@ -3,10 +3,13 @@
  *
  * Looking for something often takes several jumps. Those count as one: the place to go back to
  * is where the user last stayed for a while, not the last stop on the way.
+ *
+ * Off unless the user turns it on; then nothing is remembered either.
  */
 const WayBack = (() => {
   /** @type {WeakMap<Element, {top: number, jumpedAt: number, address: string}>} */
-  const store = new WeakMap();
+  let store = new WeakMap();
+  Settings.onChange(({ wayBack }) => { if (!wayBack) store = new WeakMap(); });
 
   /** @param {Element} scroller */
   function find(scroller) {
@@ -16,7 +19,7 @@ const WayBack = (() => {
 
   /** Call after a jump. @param {Element} scroller @param {number} from  The scroll position before it. */
   function jumped(scroller, from) {
-    if (!isFar(scroller, from)) return;
+    if (!Settings.values.wayBack || !isFar(scroller, from)) return;
     const now = performance.now(), place = find(scroller);
     if (place && now - place.jumpedAt < CONFIG.STAY) place.jumpedAt = now;
     else store.set(scroller, { top: from, jumpedAt: now, address: Drawings.address() });

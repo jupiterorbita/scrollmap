@@ -4,6 +4,7 @@
  *   - the pointer rests on a scrollbar
  *   - a scrollbar is dragged
  *   - the wheel or trackpad scrolls, if "Show while scrolling" is on
+ *   - Ctrl+F is pressed, if "Search with Ctrl+F" is on (find-box.js)
  *
  * This is the only code that runs on every page all the time, so it has to stay cheap: at most
  * one check per frame, and none at all while Scrollmap is switched off.
@@ -109,7 +110,7 @@ const Triggers = (() => {
     cancelOpen();
     cancelClose();
     Minimap.open(scroller);
-    Minimap.setScrubbing(true);
+    if (Minimap.isShowing(scroller)) Minimap.setScrubbing(true);
   }
 
   /** The pointer left the window, or the window lost focus. @param {Event} e */
@@ -131,7 +132,7 @@ const Triggers = (() => {
 
   /** Runs for the page and for every panel, but reacts only to scrolling by wheel. @param {Event} e */
   function onScroll(e) {
-    if (!Settings.values.showOnScroll) return;
+    if (!Settings.values.showOnScroll || FindBox.isOpen()) return;
     const now = performance.now();
     if (now - lastWheel > CONFIG.WHEEL_MEMORY || isHovering || isDraggingScrollbar || Minimap.isDragging()) return;
     const scroller = e.target === document ? Scrollers.page() : /** @type {Element} */ (e.target);
@@ -158,7 +159,7 @@ const Triggers = (() => {
     [window, 'blur', onLeave],
     [window, 'wheel', onWheel],
     [document, 'scroll', onScroll],
-    [window, 'pagehide', () => Minimap.close()],
+    [window, 'pagehide', () => { FindBox.close(); Minimap.close(); }],
   ];
   let isListening = false;
 
@@ -166,12 +167,15 @@ const Triggers = (() => {
     if (isListening) return;
     isListening = true;
     for (const [target, type, handler] of LISTENERS) target.addEventListener(type, handler, { capture: true, passive: true });
+    addEventListener('keydown', FindBox.onKeyDown);        // not capturing: sites come first
   }
 
   function stop() {
     if (!isListening) return;
     isListening = false;
     for (const [target, type, handler] of LISTENERS) target.removeEventListener(type, handler, { capture: true });
+    removeEventListener('keydown', FindBox.onKeyDown);
+    FindBox.close();
     cancelOpen();
     cancelClose();
     lingerUntil = 0;
@@ -179,5 +183,5 @@ const Triggers = (() => {
     Minimap.close();
   }
 
-  return { start, stop };
+  return { start, stop, check: checkPointer };
 })();

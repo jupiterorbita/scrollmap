@@ -335,15 +335,20 @@ test('the popup saves every setting and turns Scrollmap off and on', async () =>
   const saved = () => worker.evaluate(() => chrome.storage.local.get());
   await popup.evaluate(() => Settings.load().then(() => {}));     // by then the popup has shown them
 
-  await popup.getByLabel('Transparency').fill('30');
   await popup.getByLabel('Show while scrolling').check();
-  await popup.getByLabel('Animation').selectOption('blur');
-  await popup.getByLabel('Look').selectOption('glass');
   await popup.getByLabel('Update the map').selectOption('static');
   await popup.getByText('drawn once per page').waitFor();
+  await popup.getByLabel('Mark selected words').uncheck();
+  await popup.getByLabel('Search with Ctrl+F').check();
+  await popup.getByLabel('Mark where you were').check();
+  await popup.getByText('Appearance').click();
+  await popup.getByLabel('Transparency').fill('30');
+  await popup.getByLabel('Animation').selectOption('blur');
+  await popup.getByLabel('Look').selectOption('glass');
+  await popup.getByLabel('Highlight').selectOption('band');
   await popup.getByLabel('Scrollmap', { exact: true }).uncheck();
   await wait(150);
-  assert.deepEqual(await saved(), { enabled: false, transparency: 30, showOnScroll: true, refresh: 'static', animation: 'blur', look: 'glass' });
+  assert.deepEqual(await saved(), { enabled: false, transparency: 30, showOnScroll: true, refresh: 'static', animation: 'blur', look: 'glass', matchSelection: false, findBox: true, wayBack: true, marks: 'band' });
   assert.equal(await worker.evaluate(() => chrome.action.getBadgeText({})), 'off');
   assert.ok(await popup.getByLabel('Transparency').isDisabled());
 
@@ -355,7 +360,7 @@ test('the popup saves every setting and turns Scrollmap off and on', async () =>
   await hover(); assert.ok(await isShown(), 'back on without a reload');
 
   await popup.getByRole('button', { name: 'Reset to defaults' }).click(); await wait(150);
-  assert.deepEqual(await saved(), { enabled: true, transparency: 0, showOnScroll: false, refresh: '1000', animation: 'fade', look: 'classic' });
+  assert.deepEqual(await saved(), { enabled: true, transparency: 0, showOnScroll: false, refresh: '1000', animation: 'fade', look: 'classic', matchSelection: true, findBox: false, wayBack: false, marks: 'words' });
   await popup.close();
 });
 
@@ -368,11 +373,14 @@ test('the popup fits in the 600 pixels that Chrome allows, with every note open'
     chrome.tabs.sendMessage = async () => 'a-rather-long-name.of-some-department.example.com';
   });
   await popup.goto(`${worker.url().split('/src/')[0]}/src/popup/popup.html`);
+  await popup.getByText('drawn once per page').waitFor();
+  const heights = [await popup.evaluate(() => document.body.offsetHeight)];
+  await popup.getByText('Appearance').click();
   await popup.getByText('A floating, frosted panel').waitFor();
-  const height = await popup.evaluate(() => document.body.offsetHeight);
+  heights.push(await popup.evaluate(() => document.body.offsetHeight));
   await popup.close();
   await page.bringToFront();
-  assert.ok(height <= 570, `${height}px; other systems' fonts need some room to spare`);
+  assert.ok(Math.max(...heights) <= 570, `${heights}px; other systems' fonts need some room to spare`);
 });
 
 test('remembers rows that the page removed, and marks parts never seen', async () => {
@@ -514,6 +522,159 @@ test('matches follow the page when it changes', async () => {
   assert.equal((await part('count')).text, '5 matches for “lighthouse”');
 });
 
+test('setting: selected words are not marked when that is off', async () => {
+  await set({ matchSelection: false });
+  await visit('/find');
+  await select('p3', 'lighthouse'); await hover();
+  assert.deepEqual(await marks(), []);
+  assert.equal(await part('count'), null);
+});
+
+test('setting: the band highlight adds a tint across the map, unless there are many matches', async () => {
+  const tint = async () => (await page.screenshot({ clip: { x: 1376, y: 0, width: 8, height: 640 } })).toString('base64');
+  await visit('/find');
+  await hover(); const without = await tint();
+  await select('p3', 'lighthouse'); await wait(500);
+  assert.equal(await tint(), without, 'the standard highlight marks the words only');
+  await set({ marks: 'band' }); await wait(200);
+  assert.notEqual(await tint(), without, 'changes at once');
+  assert.equal((await marks()).length, 4, 'the marks themselves stay');
+});
+
+// ---------------------------------------------------------------- searching with Ctrl+F
+
+/** Press Ctrl+F. @returns whether Chrome gets to see it, and opens its own search. */
+const pressFind = async () => {
+  await page.evaluate(() => { window.wasTaken = null; addEventListener('keydown', (e) => { if (e.code === 'KeyF') window.wasTaken = e.defaultPrevented; }); });
+  await page.keyboard.press('Control+f'); await wait(350);
+  return page.evaluate(() => window.wasTaken === false);
+};
+const boxIsOpen = () => page.evaluate(() => document.activeElement?.localName === 'scroll-map-find');
+const inView = (id) => page.evaluate((id) => { const { top, bottom } = document.getElementById(id).getBoundingClientRect(); return top >= 0 && bottom <= innerHeight; }, id);
+const status = async () => (await part('status'))?.text ?? null;
+
+test('setting: Ctrl+F is left to Chrome by default', async () => {
+  await visit('/find');
+  assert.ok(await pressFind());
+  assert.equal(await boxIsOpen(), false);
+});
+
+test('Ctrl+F searches the page: on the map, on the page, from match to match', async () => {
+  await set({ findBox: true });
+  await visit('/find');
+  assert.equal(await pressFind(), false);
+  assert.ok(await boxIsOpen() && await isShown());
+  await page.keyboard.type('Lighthouse'); await wait(500);
+  assert.equal(await status(), '1 of 4');
+  assert.equal(await part('count'), null, 'one count is enough');
+  assert.equal((await marks()).length, 3, 'the current match has a colour of its own');
+  const highlighted = () => page.evaluate(() => ['scrollmap-match', 'scrollmap-current'].map((name) => CSS.highlights.get(name)?.size ?? 0));
+  assert.deepEqual(await highlighted(), [3, 1]);
+
+  await page.keyboard.press('Enter'); await wait(150);
+  assert.equal(await status(), '2 of 4');
+  assert.ok(await inView('p20'));
+  await page.keyboard.press('Shift+Enter'); await page.keyboard.press('Shift+Enter'); await wait(150);
+  assert.equal(await status(), '4 of 4', 'around the end');
+  assert.ok(await inView('p50'));
+  await page.mouse.move(CONTENT, 300); await wait(600);
+  assert.ok(await isShown(), 'the map stays while searching');
+  await page.keyboard.type('zzz'); await wait(400);
+  assert.equal(await status(), 'No matches');
+  assert.deepEqual(await highlighted(), [0, 0]);
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Backspace');
+  await wait(400);
+
+  await page.keyboard.press('Escape'); await wait(700);
+  assert.equal(await page.evaluate(() => document.querySelector('scroll-map-find, scroll-map')), null, 'all gone');
+  assert.deepEqual(await highlighted(), [0, 0]);
+  assert.equal(await page.evaluate(() => document.adoptedStyleSheets.length), 0);
+  assert.equal((await page.evaluate(() => String(getSelection()))).toLowerCase(), 'lighthouse', 'the match is selected, as Chrome does');
+});
+
+test('a second Ctrl+F opens the search of Chrome', async () => {
+  await set({ findBox: true });
+  await visit('/find');
+  await pressFind();
+  await page.keyboard.press('Control+f'); await wait(300);
+  assert.equal(await page.evaluate(() => document.querySelector('scroll-map-find')), null);
+});
+
+test('Ctrl+F also works with a Greek keyboard, and starts with the selected text', async () => {
+  await set({ findBox: true });
+  await visit('/find');
+  await select('p3', 'lighthouse');
+  await session.send('Input.dispatchKeyEvent', { type: 'keyDown', modifiers: 2, key: 'φ', code: 'KeyF', windowsVirtualKeyCode: 70 });
+  await wait(600);
+  assert.ok(await boxIsOpen());
+  assert.equal(await status(), '1 of 4');
+});
+
+test('Ctrl+F is left alone where the site has its own search, or where nothing scrolls', async () => {
+  await set({ findBox: true });
+  await visit('/find');
+  await page.evaluate(() => document.addEventListener('keydown', (e) => { if (e.ctrlKey) e.preventDefault(); }));
+  await page.keyboard.press('Control+f'); await wait(300);
+  assert.equal(await boxIsOpen(), false);
+  await visit('/short');
+  assert.ok(await pressFind());
+  assert.equal(await boxIsOpen(), false);
+});
+
+test('typing in the search box does not set off shortcuts of the page', async () => {
+  await set({ findBox: true });
+  await visit('/find');
+  await page.evaluate(() => { window.keys = ''; document.addEventListener('keydown', (e) => { keys += e.key; }); });
+  await page.keyboard.press('Control+f'); await wait(300);
+  await page.keyboard.type('jk'); await wait(100);
+  assert.equal(await page.evaluate(() => keys.replace('Control', '')), 'f');
+});
+
+test('Ctrl+F searches the main panel of an app', async () => {
+  await set({ findBox: true });
+  await visit('/app');
+  await page.evaluate(() => { document.querySelectorAll('#chat p')[50].textContent = 'A pelican.'; });
+  await pressFind();
+  await page.keyboard.type('pelican'); await wait(500);
+  assert.equal(await status(), '1 of 1');
+  assert.ok(await scrollTop('#chat') > 1000);
+  await page.mouse.move(253, 300); await wait(500);
+  assert.equal(await status(), '1 of 1', 'hovering another scrollbar does not take the map away');
+});
+
+test('Ctrl+F in a dialog searches the dialog, and Esc closes only the search box', async () => {
+  await set({ findBox: true });
+  await visit('/dialog');
+  await page.keyboard.press('Control+f'); await wait(300);
+  await page.keyboard.type('part 12'); await wait(500);
+  assert.equal(await status(), '1 of 1');
+  assert.ok(await scrollTop('#box') > 500);
+  await page.keyboard.press('Escape'); await wait(300);
+  assert.equal(await page.evaluate(() => document.querySelector('scroll-map-find')), null);
+  assert.ok(await page.evaluate(() => document.querySelector('#box').open));
+});
+
+test('search results follow the page when it changes, and stay at the same match', async () => {
+  await set({ findBox: true });
+  await visit('/find');
+  await page.keyboard.press('Control+f'); await wait(300);
+  await page.keyboard.type('lighthouse'); await wait(400);
+  await page.keyboard.press('Enter'); await page.keyboard.press('Enter'); await wait(200);
+  assert.equal(await status(), '3 of 4');
+  await page.evaluate(() => { document.getElementById('p5').textContent = 'One more lighthouse.'; });
+  await wait(4500);
+  assert.equal(await status(), '4 of 5');
+  assert.ok(await inView('p40'));
+});
+
+test('switching Scrollmap off closes the search box', async () => {
+  await set({ findBox: true });
+  await visit('/find');
+  await pressFind();
+  await set({ enabled: false }); await wait(400);
+  assert.equal(await page.evaluate(() => document.querySelector('scroll-map-find, scroll-map')), null);
+});
+
 test('on long pages, a strip beside the map shows the matches of the whole page', async () => {
   await visit('/find-long');
   await select('p3', 'lighthouse'); await hover();
@@ -527,7 +688,18 @@ test('on long pages, a strip beside the map shows the matches of the whole page'
 
 // ---------------------------------------------------------------- the way back
 
+test('setting: without "Mark where you were", a jump leaves nothing on the map', async () => {
+  await visit('/article');
+  await hover();
+  await page.mouse.click(MAP, 420); await wait(150);
+  assert.equal(await part('back'), null);
+  await set({ wayBack: true }); await wait(100);
+  await page.mouse.click(MAP, 100); await wait(150);
+  assert.ok(await part('back'), 'works from the next jump on');
+});
+
 test('after a jump, the map marks where you were and takes you back', async () => {
+  await set({ wayBack: true });
   await visit('/article');
   await page.evaluate(() => scrollTo(0, 400));
   await hover();
@@ -553,6 +725,7 @@ test('after a jump, the map marks where you were and takes you back', async () =
 });
 
 test('dragging the scrollbar leaves a way back, scrolling by wheel does not', async () => {
+  await set({ wayBack: true });
   await visit('/article');
   await hover();
   await page.mouse.wheel(0, 3000); await wait(300);
@@ -565,6 +738,7 @@ test('dragging the scrollbar leaves a way back, scrolling by wheel does not', as
 });
 
 test('on a long page the way back stays in reach, and another page has none', async () => {
+  await set({ wayBack: true });
   await visit('/find-long');
   await hover();
   await page.mouse.click(MAP, 800); await wait(150);
@@ -617,7 +791,7 @@ test('the popup turns Scrollmap off for one site only', async () => {
 test('on pages without Scrollmap, the popup has no switch for the site', async () => {
   const popup = await context.newPage();
   await popup.goto(`${worker.url().split('/src/')[0]}/src/popup/popup.html`);
-  await popup.getByLabel('Transparency').waitFor(); await wait(200);
+  await popup.getByLabel('Update the map').waitFor(); await wait(200);
   assert.equal(await popup.getByText('Show on').isVisible(), false);
   await popup.close();
   await page.bringToFront();

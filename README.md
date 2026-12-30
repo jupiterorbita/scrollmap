@@ -24,7 +24,8 @@ It only shows up when you hover over the scrollbar, and goes away when you leave
 - **Shows the whole page.** Text, headings, pictures and colours, with a box around the part you are looking at.
 - **Takes you there.** Click or drag the map to jump. A label names the section you would land on.
 - **Finds things.** Select a word on the page, and the map marks every other place it occurs.
-- **Brings you back.** After a jump, an arrow marks where you were. Click it to return.
+- **Searches, if you like.** Turn on *Search with Ctrl+F*, and the map shows where every match is while you type.
+- **Brings you back, if you like.** After a jump, an arrow marks where you were. Click it to return.
 - **Works inside apps.** Panels that scroll on their own get a map too, not just whole pages.
 - **Remembers.** Some pages remove content when you scroll past it. The map keeps what you have seen, and marks what has not loaded yet.
 - **Stays light.** No libraries. It draws nothing until you first use it, then only redraws what changed.
@@ -33,7 +34,7 @@ It only shows up when you hover over the scrollbar, and goes away when you leave
 |---|---|
 | ![The map beside a long article](media/map.png) | ![A label naming the section under the pointer](media/section-names.png) |
 | ![Orange marks on the map at every place where the selected word occurs, and an arrow where the reader was](media/find.png) | ![The map inside a notes app with its own scrolling panel](media/apps.png) |
-| ![The Glass look](media/glass.png) | |
+| ![The search box beside the map, with every match marked on both](media/search.png) | ![The Glass look](media/glass.png) |
 
 ## Install
 
@@ -59,8 +60,12 @@ Click the Scrollmap icon in the toolbar.
 | Transparency | 0% | Up to 50%, to see the page through the map |
 | Show while scrolling | off | Also shows the map when you use the wheel or trackpad |
 | Update the map | every second | Slower updates are lighter on pages with moving content. *Static* draws the map once per page, so content that loads later is not drawn until you reload |
+| Mark selected words | on | Select a word, and the map marks every place it occurs |
+| Search with Ctrl+F | off | Opens Scrollmap's search box (Cmd+F on a Mac). Press it twice for Chrome's own search |
+| Mark where you were | off | After a jump, an arrow on the map takes you back |
 | Look | Classic | *Glass* is a floating, frosted panel |
 | Animation | Fade | *Blur in*, or *Instant* for none |
+| Highlight | Words | *Words and band* adds a soft band across the map at every match |
 
 ## Privacy
 
@@ -70,7 +75,7 @@ Scrollmap has no servers, no analytics and no accounts, and makes no network req
 
 - No map for scrollbars inside embedded frames, on Chrome's own pages, or in the Chrome Web Store.
 - It cannot map what a page has not loaded. Those parts stay marked as unknown, and an endless feed fades out at its end.
-- Finding only covers what the page has loaded, up to 2,000 matches. Text in form fields is not searched.
+- Finding only covers what the page has loaded, up to 2,000 matches. Text in form fields and embedded frames is not searched, and in apps with several panels, only the one that the map shows.
 - Apps that draw their own text on a canvas, such as Google Docs, may show a blank map.
 
 ## Contributing

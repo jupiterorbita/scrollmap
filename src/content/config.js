@@ -30,9 +30,13 @@ const CONFIG = Object.freeze({
   // Find on the map
   FIND_LENGTH: [2, 100],      // letters; shorter is everywhere, longer is a passage and not a search
   FIND_DELAY: 150,            // ms; a selection has to rest this long
+  TYPING_DELAY: 80,           // ms; the same for the search box
   FIND_AGAIN_EVERY: 3000,     // ms, at most, while the page keeps changing
   MAX_MATCHES: 2000,
+  FIND_BOX_WIDTH: 330,        // px
   MARK: '#ff9500',            // stands out on light and dark pages, and next to the blue box
+  CURRENT_MARK: '#e11d63',    // the match that the search box is at
+  BANDS_UP_TO: 40,            // matches; with more, bands would cover the whole map
   MARK_LANE: 6,               // px; strip with the matches of the whole page, on maps that slide
 
   // Way back

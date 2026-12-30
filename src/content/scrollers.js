@@ -126,8 +126,28 @@ const Scrollers = (() => {
     return panelsAround(target).find((el) => el.isConnected && isTall(el) && isOnBar(el)) || null;
   }
 
+  /** What the user is most likely reading: the page or, if that does not scroll, a panel. @returns {Element|null} */
+  function main() {
+    const isBehindDialog = document.querySelector('dialog:modal') !== null;
+    if (!isBehindDialog && pageScrolls()) return page();
+    /** @type {Element|null} */ let best = null;
+    // Look at a few points, and take the widest panel there is.
+    for (const x of [0.5, 0.3, 0.7]) {
+      let el = document.elementFromPoint(innerWidth * x, innerHeight / 2);
+      while (el?.shadowRoot?.elementFromPoint) {
+        const inner = el.shadowRoot.elementFromPoint(innerWidth * x, innerHeight / 2);
+        if (!inner || inner === el) break;
+        el = inner;
+      }
+      for (; el && el !== document.documentElement; el = parentOf(el)) {
+        if (deservesMap(el) && el.clientWidth > (best?.clientWidth || 0)) best = el;
+      }
+    }
+    return best;
+  }
+
   /** Drop references to page elements. */
   const forget = () => { lastTarget = null; lastPanels = []; };
 
-  return { page, isPage, parentOf, deservesMap, boxOf, contentOrigin, mapParent, withBarAt, forget };
+  return { page, isPage, parentOf, deservesMap, boxOf, contentOrigin, mapParent, withBarAt, main, forget };
 })();

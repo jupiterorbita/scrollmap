@@ -28,7 +28,6 @@
  * @property {HTMLElement} back
  * @property {HTMLElement} label
  * @property {HTMLElement} count
- * @property {(left: number, top: number, width: number, height: number) => void} place
  */
 
 const MapElement = (() => {
@@ -134,12 +133,7 @@ const MapElement = (() => {
     const marks = document.createElement('canvas');
     marks.className = 'marks';
     const back = add('back', panel);
-    const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    const arrow = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    icon.setAttribute('viewBox', '0 0 16 16');
-    arrow.setAttribute('d', 'M6 3 2.5 6.5 6 10M2.5 6.5H10a3.5 3.5 0 0 1 0 7H7');     // an arrow turning back
-    icon.append(arrow);
-    back.append(icon);
+    back.append(icon('M6 3 2.5 6.5 6 10M2.5 6.5H10a3.5 3.5 0 0 1 0 7H7'));     // an arrow turning back
     panel.append(marks);                           // last, so that the button never hides a match
     const label = add('label', wrap);
     const count = add('count', wrap);
@@ -149,14 +143,23 @@ const MapElement = (() => {
       wrap.addEventListener(type, (e) => { e.preventDefault(); e.stopPropagation(); });
     }
 
-    /** Place the map in the viewport. @param {number} left @param {number} top @param {number} width @param {number} height */
-    const place = (left, top, width, height) => {
-      const style = { ...HOST_STYLE, left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` };
-      host.style.cssText = Object.entries(style).map(([name, value]) => `${name}:${value}!important`).join(';');
-    };
-
-    return { host, wrap, panel, strip, tail, view, marks, back, label, count, place };
+    return { host, wrap, panel, strip, tail, view, marks, back, label, count };
   }
 
-  return { create };
+  /** Fix an element of ours in the viewport. @param {HTMLElement} host @param {Record<string, string>} style */
+  function pin(host, style) {
+    host.style.cssText = Object.entries({ ...HOST_STYLE, ...style }).map(([name, value]) => `${name}:${value}!important`).join(';');
+  }
+
+  /** @param {string} path  Drawn as a line, on a grid of 16. */
+  function icon(path) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    svg.setAttribute('viewBox', '0 0 16 16');
+    line.setAttribute('d', path);
+    svg.append(line);
+    return svg;
+  }
+
+  return { create, pin, icon };
 })();

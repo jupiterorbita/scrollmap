@@ -36,7 +36,8 @@ The reasoning behind the bands is in [docs/v2-plan.md](docs/v2-plan.md).
 | `src/content/minimap.js` | The open map: tiles, position, click and drag, section label |
 | `src/content/drawings.js` | Keeps each drawing up to date: what to read, and when |
 | `src/content/drawing.js` | The data: bands, shapes, headings, and the rule for remembering |
-| `src/content/finder.js` | Finds the selected text on the page |
+| `src/content/finder.js` | Finds the selected or typed text on the page |
+| `src/content/find-box.js` | The search box for Ctrl+F, and the colours of its matches on the page |
 | `src/content/way-back.js` | Remembers where the user was before a jump |
 | `src/content/map-element.js` | Its HTML and CSS |
 | `src/content/page-reader.js` | Page content to shapes |
@@ -57,6 +58,7 @@ Chrome does not support `import` in content scripts listed in the manifest. Inst
    ```js
    {
      key: 'mapWidth',
+     group: 'appearance',      // or 'behaviour'
      type: 'range',            // or 'toggle', 'select'
      default: 120,             // must match how things work today
      min: 80, max: 240, step: 10, unit: 'px',

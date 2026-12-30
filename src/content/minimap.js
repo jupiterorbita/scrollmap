@@ -13,6 +13,8 @@ const Minimap = (() => {
   /** @type {MapParts|null} Created on first use. */
   let parts = null;
   let isOpen = false;
+  /** The search box is open, so the map has to stay. */
+  let isHeld = false;
   /** @type {Element|null} What the map shows; kept after closing, until forget(). */
   let scroller = null;
   /** @type {Map<number, {canvas: HTMLCanvasElement, isStale: boolean}>} */
@@ -23,6 +25,8 @@ const Minimap = (() => {
   let background = '';
   /** The look that the tiles were painted for. */
   let look = '';
+  /** The free space beside the map, set by layout(). */
+  const side = { edge: 0, isOnRight: false, top: 0, room: 0 };
   /** Where things are, set by render(). */
   const position = { offset: 0, boxTop: 0 };
 
@@ -35,7 +39,7 @@ const Minimap = (() => {
 
   /** @param {Element} target  The scroller to show. */
   function open(target) {
-    if (isOpen && scroller === target) return;
+    if (isOpen && (scroller === target || isHeld)) return;
     if (!target.isConnected || !Scrollers.deservesMap(target)) return;
     if (isOpen) stop();
     clearTimeout(forgetTimer);
@@ -63,7 +67,7 @@ const Minimap = (() => {
     addEventListener('resize', onResize);
     document.addEventListener('load', onLoad, true);          // load events do not bubble
     Drawings.follow(scroller, size.scale, repaintBands);
-    Finder.follow(scroller, showFound);
+    Finder.follow(scroller, (result) => { showFound(result); FindBox.onFound(result); });
   }
 
   /** Stop all work, without hiding the map yet. */
@@ -83,7 +87,7 @@ const Minimap = (() => {
   }
 
   function close() {
-    if (!isOpen) return;
+    if (!isOpen || isHeld) return;
     stop();
     parts.wrap.classList.remove('on');
     const remove = () => {
@@ -133,7 +137,8 @@ const Minimap = (() => {
     const left = box.isBarOnLeft ? box.barLeft + box.bar + gap : box.barLeft - gap - size.width;
     const labelRoom = box.isBarOnLeft ? innerWidth - left - size.width : left;
     parts.wrap.classList.toggle('bar-on-left', box.isBarOnLeft);
-    parts.place(left, top, size.width, size.room);
+    MapElement.pin(parts.host, { left: `${left}px`, top: `${top}px`, width: `${size.width}px`, height: `${size.room}px` });
+    Object.assign(side, { edge: box.isBarOnLeft ? left + size.width : left, isOnRight: box.isBarOnLeft, top, room: labelRoom });
     parts.wrap.style.setProperty('--background', background);
     parts.label.style.maxWidth = parts.count.style.maxWidth = `${Math.max(0, Math.min(CONFIG.LABEL_WIDTH, labelRoom - 24))}px`;
     parts.panel.style.setProperty('--veil', Colors.isDark(background) ? 'rgba(0,0,0,.42)' : 'rgba(110,118,130,.24)');
@@ -273,14 +278,17 @@ const Minimap = (() => {
   // ------------------------------------------------------------------ matches and the way back
 
   /** @type {Found} */
-  let found = { query: '', matches: [] };
+  let found = { query: '', matches: [], isDone: true };
+  /** @type {Match|null} The one that the search box is at. */
+  let current = null;
 
   /** @param {Found} result */
   function showFound(result) {
     found = result;
+    current = null;
     const { length } = found.matches;
     const number = length >= CONFIG.MAX_MATCHES ? `${length}+ matches` : length === 1 ? '1 match' : `${length} matches`;
-    parts.count.classList.toggle('on', length > 0);
+    parts.count.classList.toggle('on', length > 0 && !isHeld);      // the search box has a count of its own
     if (length) parts.count.textContent = `${number} for “${found.query}”`;
     paintMarks();
   }
@@ -297,12 +305,29 @@ const Minimap = (() => {
     marks.style.cssText = `width:${size.width}px;height:${size.shownHeight}px`;
     const ctx = marks.getContext('2d');
     ctx.scale(ratio, ratio);
-    ctx.fillStyle = CONFIG.MARK;
-    for (const { x, y, w, h } of found.matches) {
-      const middle = (y + h / 2) * size.scale - position.offset;
-      if (middle < -4 || middle > size.shownHeight + 4) continue;
+    const middleOf = (/** @type {Match} */ { y, h }) => (y + h / 2) * size.scale - position.offset;
+    const shown = found.matches.filter((m) => middleOf(m) > -4 && middleOf(m) < size.shownHeight + 4);
+    if (Settings.values.marks === 'band' && found.matches.length <= CONFIG.BANDS_UP_TO) {
+      ctx.globalAlpha = 0.35;
+      let last = -Infinity;
+      for (const match of shown) {
+        const middle = middleOf(match);
+        ctx.fillStyle = match === current ? CONFIG.CURRENT_MARK : CONFIG.MARK;
+        if (Math.abs(middle - last) > 3 || match === current) ctx.fillRect(0, middle - 4, size.width, 8);   // one per line of text
+        last = middle;
+      }
+      ctx.globalAlpha = 1;
+    }
+    const paintMark = (/** @type {Match} */ match) => {
+      const { x, w, h } = match;
       const width = Math.max(7, w * size.scale), height = Math.max(4, h * size.scale);
-      ctx.fillRect(Math.min(size.width - width, x * size.scale), middle - height / 2, width, height);
+      ctx.fillRect(Math.min(size.width - width, x * size.scale), middleOf(match) - height / 2, width, height);
+    };
+    ctx.fillStyle = CONFIG.MARK;
+    for (const match of shown) paintMark(match);
+    if (current) {
+      ctx.fillStyle = CONFIG.CURRENT_MARK;
+      paintMark(current);
     }
     if (!hasLane()) return;
     const left = laneLeft();
@@ -311,7 +336,23 @@ const Minimap = (() => {
     ctx.fillStyle = 'rgba(128,128,128,.35)';
     ctx.fillRect(left, 0, CONFIG.MARK_LANE, size.shownHeight);
     ctx.fillStyle = CONFIG.MARK;
-    for (const { y, h } of found.matches) ctx.fillRect(left, ((y + h / 2) / size.contentHeight) * size.shownHeight - 1.5, CONFIG.MARK_LANE, 3);
+    const paintTick = (/** @type {Match} */ { y, h }) => ctx.fillRect(left, ((y + h / 2) / size.contentHeight) * size.shownHeight - 1.5, CONFIG.MARK_LANE, 3);
+    found.matches.forEach(paintTick);
+    if (!current) return;
+    ctx.fillStyle = CONFIG.CURRENT_MARK;
+    paintTick(current);
+  }
+
+  /** From the search box. @param {Match|null} match */
+  function setCurrent(match) {
+    current = match;
+    if (isOpen) paintMarks();
+  }
+
+  /** Scroll a match into view, unless it is already well inside. @param {Match} match */
+  function reveal({ y, h }) {
+    const margin = Math.min(100, size.viewHeight / 5);
+    if (y < scroller.scrollTop + margin || y + h > scroller.scrollTop + size.viewHeight - margin) scrollTo(y + h / 2 - size.viewHeight / 2);
   }
 
   const isBarOnLeft = () => parts.wrap.classList.contains('bar-on-left');
@@ -339,6 +380,13 @@ const Minimap = (() => {
     parts.back.classList.toggle('at-edge', inside !== y);
     parts.back.style.transform = `translateY(${inside}px)`;
   }
+
+  // These two settings show at once; the others when the map opens again.
+  Settings.onChange(() => {
+    if (!isOpen) return;
+    paintMarks();
+    showWayBack();
+  });
 
   // ------------------------------------------------------------------ click, drag and wheel
 
@@ -432,7 +480,7 @@ const Minimap = (() => {
     parts.label.classList.toggle('on', text !== '');
     if (!text) return;
     parts.label.textContent = text;
-    const top = found.matches.length ? 48 : 14;          // stay clear of the number of matches
+    const top = isHeld ? 66 : found.matches.length ? 48 : 14;          // stay clear of the search box or the number of matches
     const inside = Math.min(size.room - 14, Math.max(top, y));
     parts.label.style.transform = `translateY(calc(${inside}px - 50%))`;
   }
@@ -461,7 +509,11 @@ const Minimap = (() => {
   }
 
   return {
-    open, close, covers, setClickThrough, setScrubbing,
+    open, close, covers, setClickThrough, setScrubbing, setCurrent, reveal,
+    beside: () => side,
+    /** Keep the map open, whatever else happens. @param {boolean} on */
+    hold: (on) => { isHeld = on; },
+    scroller: () => (isOpen ? scroller : null),
     isOpen: () => isOpen,
     /** @param {Element} el */
     isShowing: (el) => isOpen && scroller === el,
