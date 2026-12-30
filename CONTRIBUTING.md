@@ -85,4 +85,4 @@ npm run speed     # cost on a huge, busy page; add a folder to compare another v
 npm run pack      # a zip with only what Chrome needs
 ```
 
-Before a pull request, run both checks, try one normal page and one app with inner panels (such as Gmail), and add a line to `CHANGELOG.md`.
+GitHub runs `check` and `test` on every pull request. Before you open one, run both yourself, try one normal page and one app with inner panels (such as Gmail), and add a line to `CHANGELOG.md`.

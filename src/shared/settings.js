@@ -76,7 +76,7 @@ const Settings = (() => {
         {
           value: 'static',
           label: 'Never (static)',
-          note: 'The map is drawn once per page. On pages that load more as you scroll, the new part is only marked, not drawn, until you reload the page.',
+          note: 'The map is drawn once per page. Parts that load later are only marked, not drawn, until you reload.',
         },
       ],
     },

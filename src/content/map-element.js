@@ -1,9 +1,10 @@
 /**
  * MAP ELEMENT: the HTML and CSS of the map.
  *
- *   <scroll-map popover>          in the page; fixed position, set by Minimap
+ *   <scroll-map popover>          at the end of the page, or of an open dialog or popover; fixed position, set by Minimap
  *     #shadow (closed)            keeps page styles out
- *       .wrap (.on when shown; .glass and .blur follow the settings)
+ *       .wrap (.on when shown; .glass and .blur follow the settings;
+ *              .bar-on-left mirrors it for scrollbars on the left)
  *         .panel                  takes clicks, drags and the wheel
  *           .strip                holds the <canvas> tiles; slides on long pages
  *             .tail               fades out the end of an endless feed
@@ -45,6 +46,13 @@ const MapElement = (() => {
       box-shadow: 0 0 0 1px rgba(128,128,128,.28), 0 8px 28px rgba(0,0,0,.24);
     }
     .glass .view { border-radius: 8px; }
+
+    .bar-on-left .panel { transform: translateX(-10px); box-shadow: 1px 0 0 rgba(128,128,128,.35), 10px 0 24px -10px rgba(0,0,0,.35); }
+    .bar-on-left .panel.short { border-bottom-left-radius: 0; border-bottom-right-radius: 6px; }
+    .bar-on-left.on .panel { transform: none; }
+    .bar-on-left.glass .panel { border-radius: 12px; box-shadow: 0 0 0 1px rgba(128,128,128,.28), 0 8px 28px rgba(0,0,0,.24); }
+    .bar-on-left .label { right: auto; left: calc(100% + 10px); }
+
     .click-through .panel { pointer-events: none; }
 
     /* Transparency applies here only, so that the blue box always stands out. */

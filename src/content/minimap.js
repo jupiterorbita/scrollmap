@@ -50,7 +50,8 @@ const Minimap = (() => {
     parts.wrap.classList.toggle('glass', isGlass());
     parts.wrap.style.setProperty('--time', `${CONFIG.ANIMATION[animation]}ms`);
     parts.panel.style.setProperty('--opacity', String(1 - Settings.values.transparency / 100));
-    if (!parts.host.isConnected) document.documentElement.append(parts.host);
+    const parent = Scrollers.mapParent(scroller);
+    if (parts.host.parentNode !== parent) parent.append(parts.host);
     parts.host.showPopover();
     parts.wrap.getBoundingClientRect();       // commits the hidden state, so the animation has a start
     parts.wrap.classList.add('on');
@@ -126,10 +127,13 @@ const Minimap = (() => {
     size.scale = scale;
     background = newBackground;
 
-    const left = box.right - box.bar - gap - size.width;
+    const { isBarOnLeft } = box;
+    const left = isBarOnLeft ? box.barLeft + box.bar + gap : box.barLeft - gap - size.width;
+    const labelRoom = isBarOnLeft ? innerWidth - left - size.width : left;
+    parts.wrap.classList.toggle('bar-on-left', isBarOnLeft);
     parts.place(left, top, size.width, size.room);
     parts.wrap.style.setProperty('--background', background);
-    parts.label.style.maxWidth = `${Math.max(0, Math.min(CONFIG.LABEL_WIDTH, left - 24))}px`;
+    parts.label.style.maxWidth = `${Math.max(0, Math.min(CONFIG.LABEL_WIDTH, labelRoom - 24))}px`;
     parts.panel.style.setProperty('--veil', Colors.isDark(background) ? 'rgba(0,0,0,.42)' : 'rgba(110,118,130,.24)');
     measure();
   }
@@ -350,7 +354,9 @@ const Minimap = (() => {
   function covers(/** @type {number} */ x, /** @type {number} */ y) {
     if (!isOpen) return false;
     const rect = parts.panel.getBoundingClientRect();
-    return x >= rect.left && x <= rect.right + (isGlass() ? CONFIG.GLASS_GAP : 0) && y >= rect.top && y <= rect.bottom;
+    const gap = isGlass() ? CONFIG.GLASS_GAP : 0;
+    const isBarOnLeft = parts.wrap.classList.contains('bar-on-left');
+    return x >= rect.left - (isBarOnLeft ? gap : 0) && x <= rect.right + (isBarOnLeft ? 0 : gap) && y >= rect.top && y <= rect.bottom;
   }
 
   return {

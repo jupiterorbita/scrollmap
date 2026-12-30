@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.1.0 (2026-12-30)
+
+- The map works inside dialogs: clicking it used to do nothing.
+- Clicking the map of a popover (menus, side panels) no longer closes the popover.
+- Right-to-left panels, as in Arabic and Hebrew: the map now opens at their scrollbar, which is on the left.
+- The settings popup no longer needs scrollbars when all its notes are open.
+- For contributors: GitHub runs the type check and the browser tests on every pull request.
+
 ## 2.0.0 (2026-12-25)
 
 - Pages that load and unload content: the map remembers what you have seen, marks what has not loaded, and fades out at the end of endless feeds.

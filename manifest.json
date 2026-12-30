@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Scrollmap: page minimap on your scrollbar",
   "short_name": "Scrollmap",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Hover the scrollbar to see a small map of the whole page, with your current position highlighted. Click or drag it to jump.",
   "minimum_chrome_version": "129",
   "permissions": ["storage"],

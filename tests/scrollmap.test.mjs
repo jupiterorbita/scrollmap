@@ -137,6 +137,68 @@ test('panels inside a page get their own map', async () => {
   assert.equal(await isShown(), false, 'nothing scrolls at the window edge');
 });
 
+for (const kind of ['dialog', 'popover']) {
+  test(`the map of a ${kind} can be clicked, and leaves it open`, async () => {
+    await visit(`/${kind}`);
+    const box = await page.locator('#box').boundingBox();
+    const isBoxOpen = () => page.evaluate(() => document.querySelector('#box').matches('dialog[open], :popover-open'));
+    await page.mouse.move(box.x + box.width - 10, 300); await wait(500);
+    assert.ok(await isShown());
+    await page.mouse.move(box.x + box.width - 80, 500); await wait(150);
+    assert.match(await label(), /^Part /);
+    await page.mouse.click(box.x + box.width - 80, 500); await wait(150);
+    assert.ok(await scrollTop('#box') > 500, 'jumped');
+    assert.ok(await isBoxOpen(), 'still open');
+    await page.mouse.move(20, 880); await wait(600);
+    assert.equal(await page.evaluate(() => document.querySelector('scroll-map')), null, 'cleaned up');
+    assert.ok(await isBoxOpen());
+  });
+}
+
+test('with a dialog open, the map of the page behind it works too', async () => {
+  await visit('/dialog');
+  await hover();
+  assert.ok(await isShown());
+  await page.mouse.click(MAP, 100); await wait(150);
+  assert.ok(await scrollTop() > 0);
+});
+
+test('a dialog that grows while its map is open is read again', async () => {
+  await visit('/dialog');
+  const box = await page.locator('#box').boundingBox();
+  await page.mouse.move(box.x + box.width - 10, 300); await wait(500);
+  await page.evaluate(() => {
+    const block = document.createElement('div');
+    block.innerHTML = '<h2>Added later</h2><div style="height:3000px"></div>';
+    document.querySelector('#box').append(block);
+  });
+  await wait(1500);
+  await page.evaluate(() => document.querySelector('#box').scrollTo(0, 1e6)); await wait(100);
+  await page.mouse.move(box.x + box.width - 80, box.y + 590); await wait(150);
+  assert.equal(await label(), 'Added later');
+});
+
+test('in right-to-left panels the map sits beside the scrollbar on the left', async () => {
+  await visit('/rtl');
+  await page.mouse.move(895, 300); await wait(500);
+  assert.equal(await isShown(), false, 'no scrollbar on the right');
+  for (const look of ['classic', 'glass']) {
+    await set({ look }); await wait(100);
+    await page.mouse.move(210, 300); await wait(500);
+    assert.ok(await isShown(), look);
+    const map = await page.evaluate(() => document.querySelector('scroll-map').getBoundingClientRect().toJSON());
+    assert.equal(map.left, look === 'glass' ? 226 : 218);
+    await page.mouse.move(221, 300, { steps: 3 }); await wait(300);
+    assert.ok(await isShown(), `${look}: on the way to the map`);
+    await page.mouse.move(270, 500); await wait(150);
+    assert.match(await label(), /^Part /);
+    await page.mouse.click(270, look === 'glass' ? 550 : 400); await wait(150);
+    assert.ok(await scrollTop('#box') > 0);
+    await page.mouse.move(1200, 850); await wait(600);
+    assert.equal(await isShown(), false);
+  }
+});
+
 test('a page that hardly scrolls gets no map', async () => {
   await visit('/short');
   await hover();
@@ -247,6 +309,18 @@ test('the popup saves every setting and turns Scrollmap off and on', async () =>
   await popup.getByRole('button', { name: 'Reset to defaults' }).click(); await wait(150);
   assert.deepEqual(await saved(), { enabled: true, transparency: 0, showOnScroll: false, refresh: '1000', animation: 'fade', look: 'classic' });
   await popup.close();
+});
+
+test('the popup fits in the 600 pixels that Chrome allows, with every note open', async () => {
+  await set({ refresh: 'static', look: 'glass' });
+  const popup = await context.newPage();
+  await popup.setViewportSize({ width: 300, height: 400 });
+  await popup.goto(`${worker.url().split('/src/')[0]}/src/popup/popup.html`);
+  await popup.getByText('A floating, frosted panel').waitFor();
+  const height = await popup.evaluate(() => document.body.offsetHeight);
+  await popup.close();
+  await page.bringToFront();
+  assert.ok(height <= 570, `${height}px; other systems' fonts need some room to spare`);
 });
 
 test('remembers rows that the page removed, and marks parts never seen', async () => {

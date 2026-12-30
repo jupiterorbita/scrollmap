@@ -43,6 +43,15 @@ export const PAGES = {
   '/feed': `${BASE}</style><div id="feed">${many(30, () => `<p>${text(60)}</p>`)}</div><script>
     addEventListener('scroll', () => { if (scrollY + innerHeight > document.documentElement.scrollHeight - 300) feed.append(...[...feed.children].slice(0, 30).map((p) => p.cloneNode(true))); });</script>`,
 
+  // Scrolling content on top of the page: a modal dialog and a panel that closes when you click outside it.
+  '/dialog': `${BASE} #box{width:700px;height:600px;padding:0;overflow:auto}</style>${many(40, () => `<p>${text(80)}</p>`)}
+    <dialog id="box">${many(30, (i) => `<h2>Part ${i}</h2><p>${text(80)}</p>`)}</dialog><script>box.showModal()</script>`,
+  '/popover': `${BASE} #box{width:700px;height:600px;padding:0;overflow:auto}</style>${many(40, () => `<p>${text(80)}</p>`)}
+    <div popover id="box">${many(30, (i) => `<h2>Part ${i}</h2><p>${text(80)}</p>`)}</div><script>box.showPopover()</script>`,
+  // Chrome puts the scrollbar of a right-to-left panel on its left.
+  '/rtl': `${BASE} #box{position:absolute;left:200px;top:50px;width:700px;height:600px;overflow:auto;border:3px solid #999}</style>
+    <div id="box" dir="rtl">${many(30, (i) => `<h2>Part ${i}</h2><p>${text(80)}</p>`)}</div>`,
+
   '/short': `${BASE}</style><p>Nothing to scroll.</p>`,
 
   '/huge': `${BASE}</style>${many(5000, () => `<div><h3>${text(3)}</h3><p>${text(8)} <b>${text(3)}</b> <a href="#">${text(2)}</a></p><ul><li>${text(5)}</li><li>${text(5)}</li></ul></div>`)}

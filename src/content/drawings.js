@@ -103,7 +103,9 @@ const Drawings = (() => {
 
   /** @param {Node|null} node */
   function noteChange(node) {
-    const el = node instanceof Element ? node : node?.parentElement;
+    let el = node instanceof Element ? node : node?.parentElement;
+    // The map itself may be the last thing in a dialog. What is next to it is meant.
+    if (el && Minimap.isMap(el)) el = el.previousElementSibling || el.parentElement;
     if (!el || changes.isAll) return;
     changes.hasAny = true;
     changes.elements.add(el);

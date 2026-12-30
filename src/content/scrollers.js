@@ -11,8 +11,9 @@
  * @property {number} top
  * @property {number} width     Without the scrollbar.
  * @property {number} height
- * @property {number} right     Outer edge of the scrollbar.
  * @property {number} bar       Scrollbar width; the hover strip's width if the bar takes no space.
+ * @property {number} barLeft   Left edge of the scrollbar.
+ * @property {boolean} isBarOnLeft  As in right-to-left panels.
  */
 
 const Scrollers = (() => {
@@ -53,19 +54,25 @@ const Scrollers = (() => {
   function boxOf(el) {
     if (isPage(el)) {
       const bar = innerWidth - el.clientWidth;
-      return { left: 0, top: 0, width: el.clientWidth, height: el.clientHeight, right: innerWidth, bar: bar || EDGE_STRIP };
+      return {
+        left: 0, top: 0, width: el.clientWidth, height: el.clientHeight,
+        bar: bar || EDGE_STRIP, barLeft: innerWidth - (bar || EDGE_STRIP), isBarOnLeft: false,   // even if right-to-left
+      };
     }
     const rect = el.getBoundingClientRect();
     const style = getComputedStyle(el);
     const borderLeft = parseFloat(style.borderLeftWidth), borderRight = parseFloat(style.borderRightWidth);
-    const bar = Math.round(/** @type {HTMLElement} */ (el).offsetWidth - el.clientWidth - borderLeft - borderRight);
+    const taken = Math.round(/** @type {HTMLElement} */ (el).offsetWidth - el.clientWidth - borderLeft - borderRight);
+    const bar = taken > 0 ? taken : EDGE_STRIP;
+    const isBarOnLeft = style.direction === 'rtl';
     return {
-      left: rect.left + borderLeft,
+      left: rect.left + el.clientLeft,         // clientLeft includes a scrollbar on the left
       top: rect.top + el.clientTop,
       width: el.clientWidth,
       height: el.clientHeight,
-      right: rect.right - borderRight,
-      bar: bar > 0 ? bar : EDGE_STRIP,
+      bar,
+      barLeft: isBarOnLeft ? rect.left + borderLeft : rect.right - borderRight - bar,
+      isBarOnLeft,
     };
   }
 
@@ -74,6 +81,18 @@ const Scrollers = (() => {
     if (isPage(el)) return { x: el.scrollLeft, y: el.scrollTop };
     const rect = el.getBoundingClientRect();
     return { x: el.scrollLeft - rect.left - el.clientLeft, y: el.scrollTop - rect.top - el.clientTop };
+  }
+
+  /**
+   * Where the map has to be in the page to be clickable. An open modal dialog makes everything
+   * outside it dead, and a click outside a popover closes it, so the map goes inside those.
+   * @param {Element} el @returns {Element}
+   */
+  function mapParent(el) {
+    for (let outer = el; outer; outer = parentOf(outer)) {
+      if (outer.matches('dialog:modal, :popover-open')) return outer;
+    }
+    return [...document.querySelectorAll('dialog:modal')].at(-1) || document.documentElement;
   }
 
   // The panels around the pointer. Pointer moves are frequent and mostly stay on one element,
@@ -99,7 +118,7 @@ const Scrollers = (() => {
   function withBarAt(x, y, target) {
     const isOnBar = (el) => {
       const box = boxOf(el);
-      return x <= box.right && x >= box.right - box.bar && y >= box.top && y <= box.top + box.height;
+      return x >= box.barLeft && x <= box.barLeft + box.bar && y >= box.top && y <= box.top + box.height;
     };
     // The distance check comes first because it costs nothing.
     if (innerWidth - x <= 24 && pageScrolls() && isOnBar(page())) return page();
@@ -110,5 +129,5 @@ const Scrollers = (() => {
   /** Drop references to page elements. */
   const forget = () => { lastTarget = null; lastPanels = []; };
 
-  return { page, isPage, parentOf, deservesMap, boxOf, contentOrigin, withBarAt, forget };
+  return { page, isPage, parentOf, deservesMap, boxOf, contentOrigin, mapParent, withBarAt, forget };
 })();
