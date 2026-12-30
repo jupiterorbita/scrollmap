@@ -38,7 +38,7 @@ fieldset { margin: 0; padding: 0 16px; border: 0; transition: opacity .15s; }
 fieldset:disabled { opacity: .45; }
 
 details + details { border-top: 1px solid var(--line); }
-summary { padding: 9px 0; font-weight: 650; }
+summary { padding: 7px 0; font-weight: 650; }
 summary::marker { color: var(--soft); }
 
 /* One setting: label left, control right, help and note underneath. */
@@ -62,6 +62,7 @@ fieldset .setting { border-top: 1px solid var(--line); }
   font-size: 12px;
 }
 .setting .note:empty { display: none; }
+.setting:has(.note:not(:empty)) .help { display: none; }      /* the note says more */
 .setting output { color: var(--soft); font-variant-numeric: tabular-nums; }
 
 /* Sliders get a full row of their own; the value sits where other controls go. */
