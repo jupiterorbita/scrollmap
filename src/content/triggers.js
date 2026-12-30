@@ -4,6 +4,7 @@
  *   - the pointer rests on a scrollbar
  *   - a scrollbar is dragged
  *   - the wheel or trackpad scrolls, if "Show while scrolling" is on
+ *   - a look is changed in the popup
  *   - Ctrl+F is pressed, if "Search with Ctrl+F" is on (find-box.js)
  *
  * This is the only code that runs on every page all the time, so it has to stay cheap: at most
@@ -148,6 +149,17 @@ const Triggers = (() => {
     closeSoon();
   }
 
+  /** Show the map for a moment, so that the user sees what a setting does. */
+  function preview() {
+    if (!isListening) return;
+    const scroller = Minimap.scroller() || Scrollers.main();
+    if (!scroller) return;
+    Minimap.open(scroller);
+    lingerUntil = performance.now() + CONFIG.PREVIEW;
+    cancelClose();
+    closeSoon();
+  }
+
   // ------------------------------------------------------------------ on and off
 
   /** @type {[EventTarget, string, (e: any) => void][]} */
@@ -183,5 +195,5 @@ const Triggers = (() => {
     Minimap.close();
   }
 
-  return { start, stop, check: checkPointer };
+  return { start, stop, preview, check: checkPointer };
 })();

@@ -20,8 +20,8 @@ const Minimap = (() => {
   /** @type {Map<number, {canvas: HTMLCanvasElement, isStale: boolean}>} */
   const tiles = new Map();
 
-  /** Sizes, set by layout() and measure(). */
-  const size = { width: 0, scale: 0, room: 0, viewHeight: 0, maxScroll: 1, contentHeight: 0, mapHeight: 0, shownHeight: 0, boxHeight: 0 };
+  /** Sizes, set by layout() and measure(). `end` is the length of the soft end, or 0. */
+  const size = { width: 0, scale: 0, room: 0, viewHeight: 0, maxScroll: 1, contentHeight: 0, mapHeight: 0, shownHeight: 0, boxHeight: 0, end: 0 };
   let background = '';
   /** The look that the tiles were painted for. */
   let look = '';
@@ -31,6 +31,9 @@ const Minimap = (() => {
   const position = { offset: 0, boxTop: 0 };
 
   const isGlass = () => Settings.values.look === 'glass';
+  const isFramed = () => Settings.values.frame !== 'none';
+  /** Between the map and everything around it. */
+  const gapAround = () => (isFramed() ? CONFIG.FRAME_GAP : isGlass() ? CONFIG.GLASS_GAP : 0);
   const scrollEventsOf = (/** @type {Element} */ el) => (Scrollers.isPage(el) ? document : el);
 
   // ------------------------------------------------------------------ open and close
@@ -50,11 +53,6 @@ const Minimap = (() => {
 
     layout();
     setClickThrough(false);
-    const { animation } = Settings.values;
-    parts.wrap.classList.toggle('blur', animation === 'blur');
-    parts.wrap.classList.toggle('glass', isGlass());
-    parts.wrap.style.setProperty('--time', `${CONFIG.ANIMATION[animation]}ms`);
-    parts.panel.style.setProperty('--opacity', String(1 - Settings.values.transparency / 100));
     const parent = Scrollers.mapParent(scroller);
     if (parts.host.parentNode !== parent) parent.append(parts.host);
     parts.host.showPopover();
@@ -120,13 +118,28 @@ const Minimap = (() => {
 
   // ------------------------------------------------------------------ size and position
 
+  /** Everything about the looks that does not depend on the page. */
+  function applySettings() {
+    const { animation, transparency, theme } = Settings.values;
+    const { classList, style } = parts.wrap;
+    classList.toggle('blur', animation === 'blur');
+    classList.toggle('glass', isGlass());
+    classList.toggle('themed', theme !== 'none');
+    classList.toggle('framed', isFramed());
+    style.setProperty('--time', `${CONFIG.ANIMATION[animation]}ms`);
+    style.setProperty('--opacity', String(1 - transparency / 100));
+    style.setProperty('--rim', `${isFramed() ? CONFIG.FRAME_GAP : 0}px`);
+    for (const [name, value] of Object.entries(Themes.variables())) style.setProperty(name, value);
+  }
+
   /** Place the map beside the scrollbar. Needed on opening and after a resize. */
   function layout() {
+    applySettings();
     const box = Scrollers.boxOf(scroller);
-    const gap = isGlass() ? CONFIG.GLASS_GAP : 0;
+    const gap = gapAround();
     const top = Math.max(0, box.top) + gap, bottom = Math.min(innerHeight, box.top + box.height) - gap;
     const newBackground = Colors.backdrop(scroller);
-    size.width = Math.round(Math.min(CONFIG.MAP_WIDTH, box.width * CONFIG.MAX_MAP_SHARE));
+    size.width = Math.round(Math.min(CONFIG.MAP_WIDTH * Settings.values.width / 100, box.width * CONFIG.MAX_MAP_SHARE));
     size.room = bottom - top;
     const scale = size.width / box.width;
     if (scale !== size.scale || newBackground !== background || look !== Settings.values.look) clearTiles();
@@ -138,10 +151,11 @@ const Minimap = (() => {
     const labelRoom = box.isBarOnLeft ? innerWidth - left - size.width : left;
     parts.wrap.classList.toggle('bar-on-left', box.isBarOnLeft);
     MapElement.pin(parts.host, { left: `${left}px`, top: `${top}px`, width: `${size.width}px`, height: `${size.room}px` });
-    Object.assign(side, { edge: box.isBarOnLeft ? left + size.width : left, isOnRight: box.isBarOnLeft, top, room: labelRoom });
+    const rim = isFramed() ? CONFIG.FRAME_GAP : 0;
+    Object.assign(side, { edge: box.isBarOnLeft ? left + size.width + rim : left - rim, isOnRight: box.isBarOnLeft, top, room: labelRoom });
     parts.wrap.style.setProperty('--background', background);
-    parts.label.style.maxWidth = parts.count.style.maxWidth = `${Math.max(0, Math.min(CONFIG.LABEL_WIDTH, labelRoom - 24))}px`;
-    parts.panel.style.setProperty('--veil', Colors.isDark(background) ? 'rgba(0,0,0,.42)' : 'rgba(110,118,130,.24)');
+    parts.label.style.maxWidth = parts.count.style.maxWidth = `${Math.max(0, Math.min(CONFIG.LABEL_WIDTH, labelRoom - rim - 24))}px`;
+    parts.panel.style.setProperty('--veil', Themes.veil(Colors.isDark(background)));
     measure();
   }
 
@@ -151,12 +165,27 @@ const Minimap = (() => {
     size.contentHeight = scroller.scrollHeight;
     size.maxScroll = Math.max(1, size.contentHeight - size.viewHeight);
     size.mapHeight = size.contentHeight * size.scale;
-    size.shownHeight = Math.min(size.room, size.mapHeight);
+    size.end = Settings.values.softEnd && Drawings.hasMore(Drawings.get(scroller)) ? CONFIG.SOFT_END : 0;
+    size.shownHeight = Math.min(size.room, size.mapHeight + size.end);
     size.boxHeight = Math.max(CONFIG.MIN_VIEW_BOX, size.viewHeight * size.scale);
     parts.panel.style.height = `${size.shownHeight}px`;
     parts.panel.classList.toggle('short', size.mapHeight < size.room);
     parts.view.style.height = `${size.boxHeight}px`;
     parts.tail.style.top = `${size.mapHeight - CONFIG.FEED_FADE}px`;
+    parts.more.style.top = `${size.mapHeight}px`;
+    parts.more.classList.toggle('on', size.end > 0);
+    parts.wrap.classList.toggle('soft', size.end > 0);
+    parts.wrap.style.setProperty('--shown', `${size.shownHeight}px`);
+    drawFrame();
+  }
+
+  let drawnFrame = '';
+  function drawFrame() {
+    const { frame } = Settings.values;
+    const wanted = `${frame} ${size.width} ${size.shownHeight}`;
+    if (frame === 'none' || wanted === drawnFrame) return;
+    drawnFrame = wanted;
+    Frames.draw(parts.frame, frame, size.width, size.shownHeight);
   }
 
   /**
@@ -165,8 +194,9 @@ const Minimap = (() => {
    */
   function render() {
     const progress = Math.min(1, Math.max(0, scroller.scrollTop / size.maxScroll));
-    position.offset = (size.mapHeight - size.shownHeight) * progress;
-    position.boxTop = (size.shownHeight - size.boxHeight) * progress;
+    position.offset = (size.mapHeight + size.end - size.shownHeight) * progress;
+    position.boxTop = (size.shownHeight - size.end - size.boxHeight) * progress;
+    if (size.end) parts.wrap.style.setProperty('--past', `${Math.min(200, size.mapHeight + size.end - size.shownHeight - position.offset)}px`);
     parts.strip.style.transform = `translateY(${-position.offset}px)`;
     parts.view.style.transform = `translateY(${position.boxTop}px)`;
     paintTiles();
@@ -182,6 +212,7 @@ const Minimap = (() => {
     requestAnimationFrame(() => {
       isFrameQueued = false;
       if (!isOpen) return;
+      Drawings.noticeEnd();
       if (scroller.scrollHeight !== size.contentHeight) {   // e.g. an infinite feed loaded more
         measure();
         Drawings.get(scroller)?.resize(size.contentHeight);
@@ -223,7 +254,7 @@ const Minimap = (() => {
   function paintTiles() {
     const drawing = Drawings.get(scroller);
     if (drawing?.scale !== size.scale) return;
-    parts.tail.classList.toggle('on', drawing.isEndless);
+    parts.tail.classList.toggle('on', Drawings.hasMore(drawing));
     const last = Math.ceil(size.mapHeight / TILE_HEIGHT) - 1;
     const from = Math.floor(position.offset / TILE_HEIGHT);
     const to = Math.min(last, Math.floor((position.offset + size.shownHeight) / TILE_HEIGHT));
@@ -294,7 +325,7 @@ const Minimap = (() => {
   }
 
   /** A map that slides shows only part of the page, so a strip at its edge shows all matches at once. */
-  const hasLane = () => found.matches.length > 0 && size.mapHeight > size.shownHeight;
+  const hasLane = () => found.matches.length > 0 && size.mapHeight + size.end > size.shownHeight;
 
   function paintMarks() {
     const { marks } = parts, ratio = Math.min(CONFIG.MAX_PIXEL_RATIO, devicePixelRatio || 1);
@@ -381,12 +412,8 @@ const Minimap = (() => {
     parts.back.style.transform = `translateY(${inside}px)`;
   }
 
-  // These two settings show at once; the others when the map opens again.
-  Settings.onChange(() => {
-    if (!isOpen) return;
-    paintMarks();
-    showWayBack();
-  });
+  // Changes show at once, also in maps that are open in other windows.
+  Settings.onChange(() => { if (isOpen) onResize(); });
 
   // ------------------------------------------------------------------ click, drag and wheel
 
@@ -434,7 +461,7 @@ const Minimap = (() => {
 
   /** @param {PointerEvent} e */
   function moveDrag(e) {
-    const travel = size.shownHeight - size.boxHeight;
+    const travel = size.shownHeight - size.end - size.boxHeight;
     if (travel <= 0) return;
     scrollTo(((drag.boxTop + e.clientY - drag.pointerY) / travel) * size.maxScroll);
   }
@@ -504,7 +531,7 @@ const Minimap = (() => {
   function covers(/** @type {number} */ x, /** @type {number} */ y) {
     if (!isOpen) return false;
     const rect = parts.panel.getBoundingClientRect();
-    const gap = isGlass() ? CONFIG.GLASS_GAP : 0;
+    const gap = gapAround();
     return x >= rect.left - (isBarOnLeft() ? gap : 0) && x <= rect.right + (isBarOnLeft() ? 0 : gap) && y >= rect.top && y <= rect.bottom;
   }
 

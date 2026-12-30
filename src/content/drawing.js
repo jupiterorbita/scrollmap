@@ -62,6 +62,8 @@ class Drawing {
     this.readHeight = 0;          // contentHeight at the last read
     this.address = '';            // the page address it was read from; see Drawings
     this.isEndless = false;       // the content grew when the reader came near its end
+    this.announcesMore = false;   // the page says that it is a feed
+    this.hasEnded = false;        // but nothing more came when the reader waited at the end
     this.unloads = false;         // the page removes content that is off-screen
     this.partialReads = 0;        // since the last full read
   }

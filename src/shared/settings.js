@@ -14,7 +14,7 @@
  * @property {string} key       Name used in storage and in `Settings.values`.
  * @property {'toggle'|'range'|'select'} type
  * @property {boolean|number|string} default
- * @property {'behaviour'|'appearance'} [group]  The part of the popup it is in.
+ * @property {'behaviour'|'appearance'|'style'} [group]  The part of the popup it is in.
  * @property {string} label     Shown in the popup.
  * @property {string} [help]    One short line under the label.
  * @property {number} [min]     Range only.
@@ -37,6 +37,10 @@
  * @property {boolean} findBox
  * @property {boolean} wayBack
  * @property {string} marks
+ * @property {number} width
+ * @property {string} theme
+ * @property {string} frame
+ * @property {boolean} softEnd
  * @property {string[]} offSites  Not in DEFINITIONS: a list, with a switch of its own in the popup.
  */
 
@@ -147,6 +151,58 @@ const Settings = (() => {
         { value: 'words', label: 'Words' },
         { value: 'band', label: 'Words and band' },
       ],
+    },
+    {
+      key: 'width',
+      group: 'appearance',
+      type: 'range',
+      default: 100,
+      min: 80,
+      max: 150,
+      step: 5,
+      unit: '%',
+      label: 'Width',
+      help: 'A wider map is also taller.',
+    },
+    {
+      // The colours are in content/themes.js, under the same names.
+      key: 'theme',
+      group: 'style',
+      type: 'select',
+      default: 'none',
+      label: 'Theme',
+      options: [
+        { value: 'none', label: 'None' },
+        { value: 'slate', label: 'Slate' },
+        { value: 'sand', label: 'Sand' },
+        { value: 'dusk', label: 'Dusk' },
+        { value: 'moss', label: 'Moss' },
+        { value: 'ember', label: 'Ember' },
+        { value: 'frost', label: 'Frost' },
+      ],
+    },
+    {
+      // The shapes are in content/frames.js, under the same names.
+      key: 'frame',
+      group: 'style',
+      type: 'select',
+      default: 'none',
+      label: 'Frame',
+      help: 'In the colours of the theme.',
+      options: [
+        { value: 'none', label: 'None' },
+        { value: 'line', label: 'Fine line' },
+        { value: 'relic', label: 'Relic' },
+        { value: 'plate', label: 'Plate' },
+      ],
+    },
+    {
+      key: 'softEnd',
+      group: 'style',
+      type: 'toggle',
+      default: false,
+      label: 'Soft end',
+      help: 'Endless pages fade out instead of being cut.',
     },
   ];
 

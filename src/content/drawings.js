@@ -59,6 +59,8 @@ const Drawings = (() => {
     observer.disconnect();
     clearTimeout(refreshTimer);
     refreshTimer = 0;
+    clearTimeout(endTimer);
+    endTimer = 0;
     reading?.abort();
     reading = null;
     clearChanges();
@@ -67,6 +69,35 @@ const Drawings = (() => {
   /** Free memory, unless reading the page again could not bring the same drawing back. @param {Element} scroller */
   function forget(scroller) {
     if (!isStatic() && !store.get(scroller)?.isPatchy) store.delete(scroller);
+  }
+
+  // ------------------------------------------------------------------ endless pages
+
+  /** Pages can say that they load more by themselves. The feed has to be what the page ends with. @param {Element} scroller */
+  function announcesMore(scroller) {
+    const feed = [...scroller.querySelectorAll('[role="feed"]')].at(-1);
+    if (!feed) return false;
+    const end = feed.getBoundingClientRect().bottom + Scrollers.contentOrigin(scroller).y;
+    return end > scroller.scrollHeight - scroller.clientHeight;
+  }
+
+  /** Whether there is probably more to come than the page has loaded. @param {Drawing} [drawing] */
+  const hasMore = (drawing) => Boolean(drawing) && !drawing.hasEnded && (drawing.isEndless || (Settings.values.softEnd && drawing.announcesMore));
+
+  let endTimer = 0;
+  /** Call when the reader scrolls. Who waits at the end of an endless page and gets nothing has seen it all. */
+  function noticeEnd() {
+    clearTimeout(endTimer);
+    endTimer = 0;
+    if (!following) return;
+    const { scroller, onUpdate } = following, drawing = store.get(scroller);
+    const height = scroller.scrollHeight;
+    if (!hasMore(drawing) || scroller.scrollTop + scroller.clientHeight < height - 5) return;
+    endTimer = setTimeout(() => {
+      if (scroller.scrollHeight !== height) return;
+      drawing.hasEnded = true;
+      onUpdate({ from: 0, to: -1 });           // nothing to paint again, only the end
+    }, CONFIG.ENDED_AFTER);
   }
 
   // ------------------------------------------------------------------ noticing changes
@@ -161,6 +192,7 @@ const Drawings = (() => {
     const { scrollTop, clientHeight, scrollHeight } = scroller;
     const hasGrown = scrollHeight > drawing.readHeight + clientHeight / 2;
     if (hasGrown && scrollTop + 2 * clientHeight > drawing.readHeight) drawing.isEndless = true;
+    if (hasGrown) drawing.hasEnded = false;
     drawing.resize(scrollHeight);
     const range = changedRange(drawing);
     clearChanges();
@@ -173,6 +205,7 @@ const Drawings = (() => {
     const { scroller, scale } = following;
     const drawing = new Drawing(scale, scroller.scrollHeight);
     drawing.address = address();
+    drawing.announcesMore = announcesMore(scroller);
     store.set(scroller, drawing);
     clearChanges();
     following.onUpdate(drawing.everything);          // clears the old map
@@ -234,5 +267,5 @@ const Drawings = (() => {
     if (!following) mergeInto(drawing, scroller, bands, range);
   }
 
-  return { get: (/** @type {Element} */ scroller) => store.get(scroller), address, follow, stop, changed, forget };
+  return { get: (/** @type {Element} */ scroller) => store.get(scroller), address, follow, stop, changed, forget, hasMore, noticeEnd };
 })();

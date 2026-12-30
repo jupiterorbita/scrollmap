@@ -16,12 +16,12 @@ const FindBox = (() => {
   const CSS_TEXT = `
     .box {
       box-sizing: border-box; display: flex; align-items: center; gap: 2px; width: 100%; padding: 5px 5px 5px 12px;
-      border-radius: 10px; font: 13px/1.35 system-ui, sans-serif; color: #fff; background: #14213d;
+      border-radius: 10px; font: 13px/1.35 system-ui, sans-serif; color: #fff; background: var(--ink);
       box-shadow: 0 0 0 1px rgba(255,255,255,.16), 0 6px 22px rgba(0,0,0,.32);
     }
     input { flex: 1; min-width: 0; padding: 4px 0; border: 0; outline: 0; font: inherit; color: inherit; background: none; }
     input::placeholder { color: #a9b4cb; opacity: 1; }
-    .box:focus-within { box-shadow: 0 0 0 2px ${CONFIG.ACCENT}, 0 6px 22px rgba(0,0,0,.32); }
+    .box:focus-within { box-shadow: 0 0 0 2px var(--accent), 0 6px 22px rgba(0,0,0,.32); }
     .status { padding: 0 6px; white-space: nowrap; color: #ffc266; font-variant-numeric: tabular-nums; }
     button { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: none; color: inherit; cursor: pointer; }
     button:hover { background: rgba(255,255,255,.14); }
@@ -182,7 +182,7 @@ const FindBox = (() => {
     const { edge, isOnRight, top, room } = Minimap.beside();
     const width = Math.max(230, Math.min(CONFIG.FIND_BOX_WIDTH, room - 20));
     const left = Math.max(4, isOnRight ? edge + 10 : edge - 10 - width);
-    MapElement.pin(parts.host, { left: `${left}px`, top: `${top + 6}px`, width: `${width}px`, height: 'auto', 'pointer-events': 'auto' });
+    MapElement.pin(parts.host, { left: `${left}px`, top: `${top + 6}px`, width: `${width}px`, height: 'auto', 'pointer-events': 'auto', ...Themes.variables() });
   }
 
   // ------------------------------------------------------------------ matches

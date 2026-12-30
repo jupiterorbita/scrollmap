@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.2.0 (2026-12-30)
+
+All of this is off until you turn it on. Without it, the map looks exactly as in 3.1.
+
+- **Themes:** Slate, Sand, Dusk, Moss, Ember and Frost colour the edge of the map, the box, the labels and a light tint.
+- **Frames:** Fine line, Relic (old metal with small gems) and Plate (armour with small lights), in the colours of the theme.
+- **Soft end:** on pages that keep loading more, the map fades out below the last part instead of being cut. If nothing more comes, the clean end returns.
+- **Width:** from 80% to 150%. The whole map scales, so a wider map is also taller.
+- When you change the looks in the popup, the page shows its map for a moment, so you see what you are choosing.
+- Every setting now also changes a map that is already open.
+
 ## 3.1.0 (2026-12-30)
 
 - **Search with Ctrl+F** (Cmd+F on a Mac). A new setting, off by default. It opens a search box beside the map, and every match shows on the map and on the page as you type. Enter and Shift+Enter go from match to match, Esc closes the box, and pressing Ctrl+F again opens Chrome's own search. Sites with a search of their own keep it.

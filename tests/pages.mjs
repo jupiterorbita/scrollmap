@@ -53,6 +53,13 @@ export const PAGES = {
   '/feed': `${BASE}</style><div id="feed">${many(30, () => `<p>${text(60)}</p>`)}</div><script>
     addEventListener('scroll', () => { if (scrollY + innerHeight > document.documentElement.scrollHeight - 300) feed.append(...[...feed.children].slice(0, 30).map((p) => p.cloneNode(true))); });</script>`,
 
+  // The same, but there is nothing more after two times.
+  '/feed-ends': `${BASE}</style><div id="feed">${many(30, () => `<p>${text(60)}</p>`)}</div><script>
+    let left = 2;
+    addEventListener('scroll', () => { if (left && scrollY + innerHeight > document.documentElement.scrollHeight - 300) { left--; feed.append(...[...feed.children].slice(0, 30).map((p) => p.cloneNode(true))); } });</script>`,
+  // Says that it is a feed, so nothing has to load first.
+  '/feed-announced': `${BASE}</style><div role="feed">${many(20, () => `<article><p>${text(60)}</p></article>`)}</div>`,
+
   // Scrolling content on top of the page: a modal dialog and a panel that closes when you click outside it.
   '/dialog': `${BASE} #box{width:700px;height:600px;padding:0;overflow:auto}</style>${many(40, () => `<p>${text(80)}</p>`)}
     <dialog id="box">${many(30, (i) => `<h2>Part ${i}</h2><p>${text(80)}</p>`)}</dialog><script>box.showModal()</script>`,

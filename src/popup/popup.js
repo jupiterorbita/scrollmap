@@ -100,6 +100,12 @@ async function start() {
   const master = document.querySelector('#master');
   const settings = /** @type {HTMLFieldSetElement} */ (document.querySelector('#settings'));
   const updates = {};
+  // A change of looks shows on the page behind the popup for a moment.
+  const preview = async () => {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    chrome.tabs.sendMessage(tab.id, 'preview').catch(() => {});     // not every page has Scrollmap
+  };
+  for (const id of ['appearance', 'style']) document.getElementById(id).addEventListener('input', preview);
 
   for (const d of Settings.DEFINITIONS) {
     const { row, update } = buildSetting(d);
