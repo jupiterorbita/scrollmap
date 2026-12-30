@@ -223,7 +223,7 @@ const Drawings = (() => {
    * @param {Event} e
    */
   async function onScrollEnd(e) {
-    if (following || !Settings.values.enabled || isStatic()) return;
+    if (following || !Settings.isOnHere() || isStatic()) return;
     const scroller = e.target === document ? Scrollers.page() : /** @type {Element} */ (e.target);
     const drawing = store.get(scroller);
     if (!drawing?.isPatchy || drawing.address !== address()) return;
@@ -234,5 +234,5 @@ const Drawings = (() => {
     if (!following) mergeInto(drawing, scroller, bands, range);
   }
 
-  return { get: (/** @type {Element} */ scroller) => store.get(scroller), follow, stop, changed, forget };
+  return { get: (/** @type {Element} */ scroller) => store.get(scroller), address, follow, stop, changed, forget };
 })();

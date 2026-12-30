@@ -3,6 +3,7 @@
  *
  * It shows what Drawings knows about the page, decides which tiles are painted (Painter), and
  * handles clicks and drags on the map. What makes it open or close is in triggers.js.
+ * On top of the picture it shows matches of the selected text (Finder) and the way back (WayBack).
  *
  * Pixels: "map" values are CSS pixels on the map; "page" values are pixels of page content.
  */
@@ -62,6 +63,7 @@ const Minimap = (() => {
     addEventListener('resize', onResize);
     document.addEventListener('load', onLoad, true);          // load events do not bubble
     Drawings.follow(scroller, size.scale, repaintBands);
+    Finder.follow(scroller, showFound);
   }
 
   /** Stop all work, without hiding the map yet. */
@@ -71,10 +73,11 @@ const Minimap = (() => {
     removeEventListener('resize', onResize);
     document.removeEventListener('load', onLoad, true);
     Drawings.stop();
+    Finder.stop();
     Thumbnails.cancel();
     drag = null;
     parts.view.classList.remove('held');
-    pointerY = null;
+    pointer = null;
     isScrubbing = false;
     showLabel();
   }
@@ -127,13 +130,12 @@ const Minimap = (() => {
     size.scale = scale;
     background = newBackground;
 
-    const { isBarOnLeft } = box;
-    const left = isBarOnLeft ? box.barLeft + box.bar + gap : box.barLeft - gap - size.width;
-    const labelRoom = isBarOnLeft ? innerWidth - left - size.width : left;
-    parts.wrap.classList.toggle('bar-on-left', isBarOnLeft);
+    const left = box.isBarOnLeft ? box.barLeft + box.bar + gap : box.barLeft - gap - size.width;
+    const labelRoom = box.isBarOnLeft ? innerWidth - left - size.width : left;
+    parts.wrap.classList.toggle('bar-on-left', box.isBarOnLeft);
     parts.place(left, top, size.width, size.room);
     parts.wrap.style.setProperty('--background', background);
-    parts.label.style.maxWidth = `${Math.max(0, Math.min(CONFIG.LABEL_WIDTH, labelRoom - 24))}px`;
+    parts.label.style.maxWidth = parts.count.style.maxWidth = `${Math.max(0, Math.min(CONFIG.LABEL_WIDTH, labelRoom - 24))}px`;
     parts.panel.style.setProperty('--veil', Colors.isDark(background) ? 'rgba(0,0,0,.42)' : 'rgba(110,118,130,.24)');
     measure();
   }
@@ -163,6 +165,8 @@ const Minimap = (() => {
     parts.strip.style.transform = `translateY(${-position.offset}px)`;
     parts.view.style.transform = `translateY(${position.boxTop}px)`;
     paintTiles();
+    paintMarks();
+    showWayBack();
     showLabel();
   }
 
@@ -188,6 +192,7 @@ const Minimap = (() => {
     layout();
     render();
     if (size.scale !== oldScale) Drawings.follow(scroller, size.scale, repaintBands);
+    Finder.searchAgain();
   }
 
   /** Something in the page finished loading. @param {Event} e */
@@ -250,6 +255,7 @@ const Minimap = (() => {
     }
     measure();
     render();
+    Finder.searchAgain();
   }
 
   let isRepaintQueued = false;
@@ -264,35 +270,117 @@ const Minimap = (() => {
     });
   }
 
+  // ------------------------------------------------------------------ matches and the way back
+
+  /** @type {Found} */
+  let found = { query: '', matches: [] };
+
+  /** @param {Found} result */
+  function showFound(result) {
+    found = result;
+    const { length } = found.matches;
+    const number = length >= CONFIG.MAX_MATCHES ? `${length}+ matches` : length === 1 ? '1 match' : `${length} matches`;
+    parts.count.classList.toggle('on', length > 0);
+    if (length) parts.count.textContent = `${number} for “${found.query}”`;
+    paintMarks();
+  }
+
+  /** A map that slides shows only part of the page, so a strip at its edge shows all matches at once. */
+  const hasLane = () => found.matches.length > 0 && size.mapHeight > size.shownHeight;
+
+  function paintMarks() {
+    const { marks } = parts, ratio = Math.min(CONFIG.MAX_PIXEL_RATIO, devicePixelRatio || 1);
+    marks.hidden = !found.matches.length;
+    if (marks.hidden) return;
+    marks.width = Math.round(size.width * ratio);         // also clears it
+    marks.height = Math.round(size.shownHeight * ratio);
+    marks.style.cssText = `width:${size.width}px;height:${size.shownHeight}px`;
+    const ctx = marks.getContext('2d');
+    ctx.scale(ratio, ratio);
+    ctx.fillStyle = CONFIG.MARK;
+    for (const { x, y, w, h } of found.matches) {
+      const middle = (y + h / 2) * size.scale - position.offset;
+      if (middle < -4 || middle > size.shownHeight + 4) continue;
+      const width = Math.max(7, w * size.scale), height = Math.max(4, h * size.scale);
+      ctx.fillRect(Math.min(size.width - width, x * size.scale), middle - height / 2, width, height);
+    }
+    if (!hasLane()) return;
+    const left = laneLeft();
+    ctx.fillStyle = background;
+    ctx.fillRect(left, 0, CONFIG.MARK_LANE, size.shownHeight);
+    ctx.fillStyle = 'rgba(128,128,128,.35)';
+    ctx.fillRect(left, 0, CONFIG.MARK_LANE, size.shownHeight);
+    ctx.fillStyle = CONFIG.MARK;
+    for (const { y, h } of found.matches) ctx.fillRect(left, ((y + h / 2) / size.contentHeight) * size.shownHeight - 1.5, CONFIG.MARK_LANE, 3);
+  }
+
+  const isBarOnLeft = () => parts.wrap.classList.contains('bar-on-left');
+  /** The strip is on the side of the scrollbar. */
+  const laneLeft = () => (isBarOnLeft() ? 0 : size.width - CONFIG.MARK_LANE);
+
+  const isOnLane = (/** @type {number} */ x) => hasLane() && x >= laneLeft() && x <= laneLeft() + CONFIG.MARK_LANE;
+
+  /** The page position that a point on the map stands for. @param {number} x @param {number} y */
+  function pageYAt(x, y) {
+    if (!isOnLane(x)) return (y + position.offset) / size.scale;
+    // One pixel of the strip can be many screens of a long page, so go to the nearest match.
+    const wanted = (y / size.shownHeight) * size.contentHeight;
+    const nearest = found.matches.reduce((best, m) => (Math.abs(m.y - wanted) < Math.abs(best.y - wanted) ? m : best));
+    return nearest.y + nearest.h / 2;
+  }
+
+  /** Place the button at the middle of what was on screen, or at the edge if that part is not in view. */
+  function showWayBack() {
+    const top = drag ? null : WayBack.get(scroller);
+    parts.back.classList.toggle('on', top !== null);
+    if (top === null) return;
+    const y = (top + size.viewHeight / 2) * size.scale - position.offset;
+    const inside = Math.min(size.shownHeight - 13, Math.max(13, y));
+    parts.back.classList.toggle('at-edge', inside !== y);
+    parts.back.style.transform = `translateY(${inside}px)`;
+  }
+
   // ------------------------------------------------------------------ click, drag and wheel
 
-  /** @type {{pointerY: number, boxTop: number}|null} */
+  /** @type {{pointerY: number, boxTop: number, from: number}|null} from is the scroll position before. */
   let drag = null;
   const scrollTo = (/** @type {number} */ top) => scroller.scrollTo({ top, behavior: 'instant' });
+
+  const pointOnMap = (/** @type {PointerEvent} */ e) => {
+    const { left, top } = parts.panel.getBoundingClientRect();
+    return { x: e.clientX - left, y: e.clientY - top };
+  };
+  const isOnWayBack = (/** @type {PointerEvent} */ e) => parts.back.contains(/** @type {Node} */ (e.target));
 
   /** @param {PointerEvent} e */
   function startDrag(e) {
     if (!isOpen || e.button !== 0) return;
-    const y = e.clientY - parts.panel.getBoundingClientRect().top;
-    const isOnBox = y >= position.boxTop && y <= position.boxTop + size.boxHeight;
+    if (isOnWayBack(e)) {
+      WayBack.go(scroller);
+      render();
+      return;
+    }
+    const from = scroller.scrollTop;
+    const { x, y } = pointOnMap(e);
+    const isOnBox = y >= position.boxTop && y <= position.boxTop + size.boxHeight && !isOnLane(x);
     if (!isOnBox) {
-      scrollTo((y + position.offset) / size.scale - size.viewHeight / 2);   // centre what was clicked
+      scrollTo(pageYAt(x, y) - size.viewHeight / 2);   // centre what was clicked
       render();
     }
-    drag = { pointerY: e.clientY, boxTop: position.boxTop };
+    drag = { pointerY: e.clientY, boxTop: position.boxTop, from };
     parts.panel.setPointerCapture(e.pointerId);
     parts.view.classList.add('held');
   }
 
   /** @param {PointerEvent} e */
   function onPointerMove(e) {
-    pointerY = e.clientY - parts.panel.getBoundingClientRect().top;
+    pointer = { ...pointOnMap(e), isOnWayBack: isOnWayBack(e) };
     if (drag) moveDrag(e);
     else showLabel();
   }
 
   function onPointerLeave() {
-    pointerY = null;
+    pointer = null;
     showLabel();
   }
 
@@ -304,8 +392,12 @@ const Minimap = (() => {
   }
 
   function endDrag() {
+    if (!drag) return;
+    const { from } = drag;
     drag = null;
     parts.view.classList.remove('held');
+    WayBack.jumped(scroller, from);
+    showWayBack();
   }
 
   /** The map is not inside the scroller, so the wheel has to be passed on. @param {WheelEvent} e */
@@ -318,23 +410,30 @@ const Minimap = (() => {
 
   // ------------------------------------------------------------------ section label
 
-  /** Pointer position on the map, or null. @type {number|null} */
-  let pointerY = null;
+  /** Pointer position on the map, or null. @type {{x: number, y: number, isOnWayBack: boolean}|null} */
+  let pointer = null;
   /** The page's own scrollbar is being dragged. */
   let isScrubbing = false;
+  /** The scroll position before that. */
+  let scrubbedFrom = 0;
 
   /** Name the section under the pointer or, while dragging, the one in the middle of the screen. */
   function showLabel() {
     const isMoving = drag !== null || isScrubbing;
     let text = '', y = 0;
-    if (isOpen && (isMoving || pointerY !== null)) {
-      y = isMoving ? position.boxTop + size.boxHeight / 2 : pointerY;
-      text = Drawings.get(scroller)?.headingAt((y + position.offset) / size.scale) || '';
+    if (isOpen && !isMoving && pointer?.isOnWayBack && parts.back.classList.contains('on')) {
+      y = pointer.y;
+      text = 'Back to where you were';
+    } else if (isOpen && (isMoving || pointer)) {
+      y = isMoving ? position.boxTop + size.boxHeight / 2 : pointer.y;
+      const pageY = isMoving ? (y + position.offset) / size.scale : pageYAt(pointer.x, y);
+      text = Drawings.get(scroller)?.headingAt(pageY) || '';
     }
     parts.label.classList.toggle('on', text !== '');
     if (!text) return;
     parts.label.textContent = text;
-    const inside = Math.min(size.room - 14, Math.max(14, y));
+    const top = found.matches.length ? 48 : 14;          // stay clear of the number of matches
+    const inside = Math.min(size.room - 14, Math.max(top, y));
     parts.label.style.transform = `translateY(calc(${inside}px - 50%))`;
   }
 
@@ -343,10 +442,13 @@ const Minimap = (() => {
   /** Let clicks fall through to the page. @param {boolean} on */
   const setClickThrough = (on) => { parts?.wrap.classList.toggle('click-through', on); };
 
-  /** @param {boolean} on */
+  /** The page's own scrollbar is being dragged, or was let go. @param {boolean} on */
   function setScrubbing(on) {
-    if (isScrubbing === on || !parts) return;
+    if (isScrubbing === on || !isOpen) return;
     isScrubbing = on;
+    if (on) scrubbedFrom = scroller.scrollTop;
+    else WayBack.jumped(scroller, scrubbedFrom);
+    showWayBack();
     showLabel();
   }
 
@@ -355,8 +457,7 @@ const Minimap = (() => {
     if (!isOpen) return false;
     const rect = parts.panel.getBoundingClientRect();
     const gap = isGlass() ? CONFIG.GLASS_GAP : 0;
-    const isBarOnLeft = parts.wrap.classList.contains('bar-on-left');
-    return x >= rect.left - (isBarOnLeft ? gap : 0) && x <= rect.right + (isBarOnLeft ? 0 : gap) && y >= rect.top && y <= rect.bottom;
+    return x >= rect.left - (isBarOnLeft() ? gap : 0) && x <= rect.right + (isBarOnLeft() ? 0 : gap) && y >= rect.top && y <= rect.bottom;
   }
 
   return {

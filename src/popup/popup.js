@@ -79,6 +79,23 @@ function buildSetting(d) {
   return { row, update };
 }
 
+/** The switch for the site in the current tab. It stays hidden on pages where Scrollmap cannot run. */
+async function startSite() {
+  const row = /** @type {HTMLElement} */ (document.querySelector('#site')), input = row.querySelector('input');
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  const site = await chrome.tabs.sendMessage(tab.id, 'site').catch(() => '');
+  if (!site) return;
+  row.querySelector('span').textContent = row.title = site;
+  const show = () => {
+    input.checked = !Settings.isOffFor(site);
+    input.disabled = !Settings.values.enabled;
+  };
+  input.addEventListener('change', () => Settings.setOffFor(site, !input.checked));
+  Settings.onChange(show);
+  show();
+  row.hidden = false;
+}
+
 async function start() {
   const master = document.querySelector('#master');
   const settings = /** @type {HTMLFieldSetElement} */ (document.querySelector('#settings'));
@@ -99,6 +116,7 @@ async function start() {
   showAll();
   Settings.onChange(showAll);
   document.querySelector('#reset').addEventListener('click', Settings.reset);
+  startSite();
 }
 
 start();

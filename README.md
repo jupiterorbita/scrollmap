@@ -23,6 +23,8 @@ It only shows up when you hover over the scrollbar, and goes away when you leave
 
 - **Shows the whole page.** Text, headings, pictures and colours, with a box around the part you are looking at.
 - **Takes you there.** Click or drag the map to jump. A label names the section you would land on.
+- **Finds things.** Select a word on the page, and the map marks every other place it occurs.
+- **Brings you back.** After a jump, an arrow marks where you were. Click it to return.
 - **Works inside apps.** Panels that scroll on their own get a map too, not just whole pages.
 - **Remembers.** Some pages remove content when you scroll past it. The map keeps what you have seen, and marks what has not loaded yet.
 - **Stays light.** No libraries. It draws nothing until you first use it, then only redraws what changed.
@@ -30,7 +32,8 @@ It only shows up when you hover over the scrollbar, and goes away when you leave
 | | |
 |---|---|
 | ![The map beside a long article](media/map.png) | ![A label naming the section under the pointer](media/section-names.png) |
-| ![The map inside a notes app with its own scrolling panel](media/apps.png) | ![The Glass look](media/glass.png) |
+| ![Orange marks on the map at every place where the selected word occurs, and an arrow where the reader was](media/find.png) | ![The map inside a notes app with its own scrolling panel](media/apps.png) |
+| ![The Glass look](media/glass.png) | |
 
 ## Install
 
@@ -52,6 +55,7 @@ Click the Scrollmap icon in the toolbar.
 | Setting | Default | What it does |
 |---|---|---|
 | Scrollmap | on | Turns everything on or off |
+| Show on *this site* | on | Turn it off to hide the map on the site you are on |
 | Transparency | 0% | Up to 50%, to see the page through the map |
 | Show while scrolling | off | Also shows the map when you use the wheel or trackpad |
 | Update the map | every second | Slower updates are lighter on pages with moving content. *Static* draws the map once per page, so content that loads later is not drawn until you reload |
@@ -66,6 +70,7 @@ Scrollmap has no servers, no analytics and no accounts, and makes no network req
 
 - No map for scrollbars inside embedded frames, on Chrome's own pages, or in the Chrome Web Store.
 - It cannot map what a page has not loaded. Those parts stay marked as unknown, and an endless feed fades out at its end.
+- Finding only covers what the page has loaded, up to 2,000 matches. Text in form fields is not searched.
 - Apps that draw their own text on a canvas, such as Google Docs, may show a blank map.
 
 ## Contributing

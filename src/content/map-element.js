@@ -9,7 +9,10 @@
  *           .strip                holds the <canvas> tiles; slides on long pages
  *             .tail               fades out the end of an endless feed
  *           .view                 the blue "you are here" box; its huge shadow dims the rest
+ *           .back                 button at the place to go back to
+ *           .marks                a <canvas> over all that, for the matches of the selected text
  *         .label                  name of the section, left of the map
+ *         .count                  number of matches, left of the map at the top
  *
  * It is a popover so that it sits in the browser's top layer, above any z-index on the page.
  */
@@ -21,7 +24,10 @@
  * @property {HTMLElement} strip
  * @property {HTMLElement} tail
  * @property {HTMLElement} view
+ * @property {HTMLCanvasElement} marks
+ * @property {HTMLElement} back
  * @property {HTMLElement} label
+ * @property {HTMLElement} count
  * @property {(left: number, top: number, width: number, height: number) => void} place
  */
 
@@ -51,7 +57,7 @@ const MapElement = (() => {
     .bar-on-left .panel.short { border-bottom-left-radius: 0; border-bottom-right-radius: 6px; }
     .bar-on-left.on .panel { transform: none; }
     .bar-on-left.glass .panel { border-radius: 12px; box-shadow: 0 0 0 1px rgba(128,128,128,.28), 0 8px 28px rgba(0,0,0,.24); }
-    .bar-on-left .label { right: auto; left: calc(100% + 10px); }
+    .bar-on-left :is(.label, .count) { right: auto; left: calc(100% + 10px); }
 
     .click-through .panel { pointer-events: none; }
 
@@ -71,16 +77,30 @@ const MapElement = (() => {
     }
     .view.held { cursor: grabbing; background: color-mix(in srgb, ${CONFIG.ACCENT} 10%, transparent); }
 
-    .label {
+    .marks { pointer-events: none; }
+    .marks[hidden] { display: none; }
+    .back {
+      position: absolute; top: 0; left: 0; display: none; box-sizing: border-box; width: 30px; height: 20px; margin-top: -10px;
+      border: solid #fff; border-width: 1.5px 1.5px 1.5px 0; border-radius: 0 10px 10px 0; background: #14213d; cursor: pointer;
+    }
+    .back.on { display: block; }
+    .back:hover { background: ${CONFIG.ACCENT}; }
+    .back svg { display: block; width: 14px; height: 14px; margin: 1.5px 0 0 5px; fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    /* The line at the exact place. */
+    .back::after { content: ""; position: absolute; left: 100%; top: 50%; width: 200px; border-top: 1.5px dashed #14213d; filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff); pointer-events: none; }
+    .back.at-edge::after { display: none; }
+
+    .label, .count {
       position: absolute; top: 0; right: calc(100% + 10px); box-sizing: border-box; pointer-events: none;
       padding: 5px 10px; border-radius: 8px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
       font: 600 12.5px/1.35 system-ui, sans-serif; color: #fff; background: #14213d;
       box-shadow: 0 0 0 1px rgba(255,255,255,.16), 0 4px 14px rgba(0,0,0,.25);
       width: max-content; opacity: 0; transition: opacity 90ms;
     }
-    .on .label.on { opacity: 1; }
+    .count { top: 6px; color: #14213d; background: #ffc266; }
+    .on :is(.label, .count).on { opacity: 1; }
 
-    @media (prefers-reduced-motion: reduce) { .panel, .label { transition: none; } .panel { transform: none; filter: none !important; } }
+    @media (prefers-reduced-motion: reduce) { .panel, .label, .count { transition: none; } .panel { transform: none; filter: none !important; } }
     @media (prefers-reduced-transparency: reduce) { .glass .panel { background: var(--background); backdrop-filter: none; } }
   `;
 
@@ -111,7 +131,18 @@ const MapElement = (() => {
     const strip = add('strip', panel);
     const tail = add('tail', strip);
     const view = add('view', panel);
+    const marks = document.createElement('canvas');
+    marks.className = 'marks';
+    const back = add('back', panel);
+    const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    const arrow = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    icon.setAttribute('viewBox', '0 0 16 16');
+    arrow.setAttribute('d', 'M6 3 2.5 6.5 6 10M2.5 6.5H10a3.5 3.5 0 0 1 0 7H7');     // an arrow turning back
+    icon.append(arrow);
+    back.append(icon);
+    panel.append(marks);                           // last, so that the button never hides a match
     const label = add('label', wrap);
+    const count = add('count', wrap);
 
     // Clicks on the map must not take focus, clear a selection, or close a menu on the page.
     for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'dblclick', 'contextmenu']) {
@@ -124,7 +155,7 @@ const MapElement = (() => {
       host.style.cssText = Object.entries(style).map(([name, value]) => `${name}:${value}!important`).join(';');
     };
 
-    return { host, wrap, panel, strip, tail, view, label, place };
+    return { host, wrap, panel, strip, tail, view, marks, back, label, count, place };
   }
 
   return { create };

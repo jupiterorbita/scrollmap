@@ -38,6 +38,8 @@ before(async () => {
   session = await context.newCDPSession(page);
   session.on('Runtime.executionContextsCleared', () => { extensionWorld = null; });
   session.on('Runtime.executionContextCreated', ({ context: world }) => { if (world.origin.startsWith('chrome-extension:')) extensionWorld = world.id; });
+  // 'pageerror' leaves out errors in the extension's own scripts.
+  session.on('Runtime.exceptionThrown', ({ exceptionDetails: e }) => errors.push(e.exception?.description || e.text));
   await session.send('Runtime.enable');
 });
 after(async () => {
@@ -73,32 +75,54 @@ const visit = async (address) => { await page.goto(origin + address); await exte
 const isShown = () => page.evaluate(() => Boolean(document.querySelector('scroll-map:popover-open')));
 const scrollTop = (selector) => page.evaluate((s) => Math.round((s ? document.querySelector(s) : document.scrollingElement).scrollTop), selector);
 const picture = async () => (await page.screenshot({ clip: { x: 1266, y: 0, width: 118, height: 60 } })).toString('base64');
-/** How many dark pixels a strip of the map has: text gives many, empty areas few. */
-const ink = async (y, height = 60) => {
+/** The rows of the map that have pixels of some kind, as [y, count] pairs. */
+const rows = async (kind, y, height) => {
   const png = (await page.screenshot({ clip: { x: 1266, y, width: 118, height } })).toString('base64');
-  return worker.evaluate(async (data) => {
+  return worker.evaluate(async ([data, kind]) => {
     const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
     const ctx = new OffscreenCanvas(image.width, image.height).getContext('2d');
     ctx.drawImage(image, 0, 0);
     const { data: p } = ctx.getImageData(0, 0, image.width, image.height);
-    let dark = 0;
-    for (let i = 0; i < p.length; i += 4) if (p[i] + p[i + 1] + p[i + 2] < 420) dark++;
-    return dark;
-  }, png);
+    const is = {
+      dark: (r, g, b) => r + g + b < 420,
+      mark: (r, g, b) => r > 220 && g > 90 && g < 185 && b < 70,       // the orange of a match
+    }[kind];
+    const found = [];
+    for (let row = 0; row < image.height; row++) {
+      let count = 0;
+      for (let i = row * image.width * 4, end = i + image.width * 4; i < end; i += 4) if (is(p[i], p[i + 1], p[i + 2])) count++;
+      if (count) found.push([row, count]);
+    }
+    return found;
+  }, [png, kind]);
 };
-/** Text of the section label, or null while it is hidden. */
-const label = async () => {
-  const session = await context.newCDPSession(page);
+/** How many dark pixels a strip of the map has: text gives many, empty areas few. */
+const ink = async (y, height = 60) => (await rows('dark', y, height)).reduce((sum, [, count]) => sum + count, 0);
+/** Where the matches are marked on the map: the middle of each group of rows. */
+const marks = async () => {
+  const groups = [];
+  for (const [y] of await rows('mark', 0, 900)) {
+    if (y - 1 === groups.at(-1)?.at(-1)) groups.at(-1).push(y);
+    else groups.push([y]);
+  }
+  return groups.map((g) => (g[0] + g.at(-1)) / 2);
+};
+/** Text and position of a part of the map, or null while it is hidden. @param {string} name  Its class. */
+const part = async (name) => {
   const { root } = await session.send('DOM.getDocument', { depth: -1, pierce: true });
-  await session.detach();
+  const classOf = (node) => (node.attributes || [])[(node.attributes || []).indexOf('class') + 1]?.split(' ') || [];
   const find = (node) => {
-    if ((node.attributes || []).some((a) => /(^| )label( |$)/.test(a))) return node;
+    if (classOf(node).includes(name)) return node;
     for (const child of [...(node.children || []), ...(node.shadowRoots || [])]) { const hit = find(child); if (hit) return hit; }
     return null;
   };
   const node = find(root);
-  return node?.attributes.some((a) => /label on/.test(a)) ? node.children[0].nodeValue : null;
+  if (!node || !classOf(node).includes('on')) return null;
+  const { model } = await session.send('DOM.getBoxModel', { nodeId: node.nodeId });
+  const [x1, y1, x2, , , y2] = model.border;
+  return { text: node.children?.[0]?.nodeValue ?? '', x: (x1 + x2) / 2, y: (y1 + y2) / 2 };
 };
+const label = async () => (await part('label'))?.text ?? null;
 const hover = async (ms = 500) => { await page.mouse.move(BAR, 400); await wait(ms); };
 
 test('hovering the scrollbar opens the map; leaving closes and removes it', async () => {
@@ -339,6 +363,10 @@ test('the popup fits in the 600 pixels that Chrome allows, with every note open'
   await set({ refresh: 'static', look: 'glass' });
   const popup = await context.newPage();
   await popup.setViewportSize({ width: 300, height: 400 });
+  await popup.addInitScript(() => {
+    chrome.tabs.query = async () => [{ id: 1 }];
+    chrome.tabs.sendMessage = async () => 'a-rather-long-name.of-some-department.example.com';
+  });
   await popup.goto(`${worker.url().split('/src/')[0]}/src/popup/popup.html`);
   await popup.getByText('A floating, frosted panel').waitFor();
   const height = await popup.evaluate(() => document.body.offsetHeight);
@@ -394,6 +422,14 @@ test('a partial update gives the same map as reading the page anew', async () =>
   assert.equal(await shot(), partial);
 });
 
+test('pictures are drawn, cut off as on the page, and so is what comes after them', async () => {
+  await visit('/pictures');
+  await hover(900);
+  assert.ok(await ink(5, 35) > 3000, 'the photo');
+  assert.ok(await ink(48, 35) > 3000, 'the canvas');
+  assert.ok(await ink(100, 300) > 1000, 'the text below');
+});
+
 test('an endless feed: the map grows and stays correct', async () => {
   await visit('/feed');
   await hover();
@@ -420,6 +456,171 @@ test('pointing at the map names the section you would land on', async () => {
   await page.mouse.move(1213, 300); await wait(400);
   await page.mouse.move(1150, 300); await wait(150);
   assert.equal(await label(), null, 'no label without headings');
+});
+
+// ---------------------------------------------------------------- find on the map
+
+/** Select a word of a paragraph, as a double click does. */
+const select = (id, word) => page.evaluate(([id, word]) => {
+  const node = document.getElementById(id).firstChild, at = word ? node.data.indexOf(word) : 0;
+  if (word) getSelection().setBaseAndExtent(node, at, node, at + word.length);
+  else getSelection().removeAllRanges();
+}, [id, word]);
+
+test('selected text is marked everywhere on the map', async () => {
+  await visit('/find');
+  await hover();
+  assert.deepEqual(await marks(), [], 'nothing without a selection');
+  assert.equal(await part('count'), null);
+  await select('p3', 'lighthouse'); await wait(500);
+  assert.equal((await part('count')).text, '4 matches for “lighthouse”');
+  const expected = await page.evaluate(() => [3, 20, 40, 50].map((i) => {
+    const rect = document.getElementById(`p${i}`).getBoundingClientRect();
+    return (rect.top + scrollY + rect.height / 2) * 120 / document.documentElement.clientWidth;
+  }));
+  const found = await marks();
+  assert.equal(found.length, 4);
+  found.forEach((y, i) => assert.ok(Math.abs(y - expected[i]) <= 2, `mark ${i} at ${y}, expected ${expected[i]}`));
+
+  await page.mouse.click(MAP, found[2]); await wait(200);
+  assert.ok(await page.evaluate(() => { const { top } = document.getElementById('p40').getBoundingClientRect(); return top > 300 && top < 600; }), 'clicking a mark goes there');
+  assert.equal((await marks()).length, 4, 'the selection survives the click');
+  await select('p3', ''); await wait(400);
+  assert.deepEqual(await marks(), [], 'gone with the selection');
+  assert.equal(await part('count'), null);
+});
+
+test('text selected before the map opens is marked too, but not whole passages or typed text', async () => {
+  await visit('/find');
+  await select('p3', 'A lighthouse at'); await hover();
+  assert.equal((await part('count')).text, '1 match for “A lighthouse at”');
+  await page.mouse.move(CONTENT, 450); await wait(500);
+  await page.evaluate(() => getSelection().selectAllChildren(document.body));
+  await hover();
+  assert.equal(await part('count'), null, 'everything selected');
+  await page.evaluate(() => {
+    const input = Object.assign(document.createElement('input'), { value: 'lighthouse' });
+    document.body.prepend(input); input.focus(); input.select();
+  });
+  await wait(400);
+  assert.equal(await part('count'), null, 'typing in a field');
+});
+
+test('matches follow the page when it changes', async () => {
+  await visit('/find');
+  await select('p3', 'lighthouse'); await hover();
+  await page.evaluate(() => { document.getElementById('p30').textContent = 'One more lighthouse.'; });
+  await wait(4500);
+  assert.equal((await part('count')).text, '5 matches for “lighthouse”');
+});
+
+test('on long pages, a strip beside the map shows the matches of the whole page', async () => {
+  await visit('/find-long');
+  await select('p3', 'lighthouse'); await hover();
+  const lane = await page.evaluate(() => {
+    const at = (i) => { const r = document.getElementById(`p${i}`).getBoundingClientRect(); return (r.top + scrollY) / document.documentElement.scrollHeight * innerHeight; };
+    return at(50);
+  });
+  await page.mouse.click(1382, Math.round(lane) + 1); await wait(200);
+  assert.ok(await page.evaluate(() => { const { top } = document.getElementById('p50').getBoundingClientRect(); return top > 300 && top < 600; }), 'clicking there goes to the match');
+});
+
+// ---------------------------------------------------------------- the way back
+
+test('after a jump, the map marks where you were and takes you back', async () => {
+  await visit('/article');
+  await page.evaluate(() => scrollTo(0, 400));
+  await hover();
+  assert.equal(await part('back'), null);
+  await page.mouse.click(MAP, 420); await wait(150);
+  const jumped = await scrollTop();
+  assert.ok(await part('back'));
+  await page.mouse.click(MAP, 300); await wait(150);
+  assert.ok(await part('back'), 'looking around does not move the mark');
+
+  await page.mouse.move(CONTENT, 450); await wait(600);
+  await hover();
+  let back = await part('back');
+  assert.ok(back, 'still there when the map opens again');
+  await page.mouse.move(back.x, back.y); await wait(150);
+  assert.equal(await label(), 'Back to where you were');
+  await page.mouse.click(back.x, back.y); await wait(150);
+  assert.equal(await scrollTop(), 400);
+  back = await part('back');
+  assert.ok(back, 'and it works the other way too');
+  await page.mouse.click(back.x, back.y); await wait(150);
+  assert.ok(await scrollTop() > 1000 && await scrollTop() !== jumped);
+});
+
+test('dragging the scrollbar leaves a way back, scrolling by wheel does not', async () => {
+  await visit('/article');
+  await hover();
+  await page.mouse.wheel(0, 3000); await wait(300);
+  assert.equal(await part('back'), null);
+  await page.evaluate(() => scrollTo(0, 0)); await wait(100);
+  await page.mouse.move(BAR, 30); await page.mouse.down();
+  await page.mouse.move(BAR, 400, { steps: 5 }); await page.mouse.up();
+  await page.mouse.move(BAR, 402); await wait(300);
+  assert.ok(await part('back'));
+});
+
+test('on a long page the way back stays in reach, and another page has none', async () => {
+  await visit('/find-long');
+  await hover();
+  await page.mouse.click(MAP, 800); await wait(150);
+  await page.evaluate(() => scrollTo(0, 30000)); await wait(200);
+  const back = await part('back');
+  assert.ok(back.y > 0 && back.y < 30, `at the top edge (${back?.y})`);
+  await page.evaluate(() => history.pushState(0, '', '/find-long?two')); await wait(50);
+  await page.mouse.wheel(0, 10); await wait(200);
+  assert.equal(await part('back'), null);
+});
+
+// ---------------------------------------------------------------- off for one site
+
+test('the popup turns Scrollmap off for one site only', async () => {
+  await visit('/article');
+  const popup = await context.newPage();
+  popup.on('pageerror', (e) => errors.push(e.message));
+  // In a test the popup is a tab itself, so it is told which tab it belongs to.
+  const tab = await worker.evaluate(async () => {
+    for (const { id } of await chrome.tabs.query({})) if (await chrome.tabs.sendMessage(id, 'site').catch(() => '')) return id;
+  });
+  await popup.addInitScript((id) => { chrome.tabs.query = async () => [{ id }]; }, tab);
+  await popup.goto(`${worker.url().split('/src/')[0]}/src/popup/popup.html`);
+  const here = popup.getByLabel('Show on localhost');
+  assert.ok(await here.isChecked());
+  await here.uncheck(); await wait(200);
+  assert.deepEqual(await worker.evaluate(() => chrome.storage.local.get('offSites')), { offSites: ['localhost'] });
+  const badge = () => worker.evaluate((tabId) => chrome.action.getBadgeText({ tabId }), tab);
+  assert.equal(await badge(), 'off');
+
+  await page.bringToFront();
+  await hover(); assert.equal(await isShown(), false);
+  await visit('/article');
+  await hover(); assert.equal(await isShown(), false, 'also after a reload');
+  assert.equal(await badge(), 'off');
+  await page.goto(`${origin.replace('localhost', '127.0.0.1')}/article`); await extensionStarts(); await wait(250);
+  await hover(); assert.ok(await isShown(), 'other sites are not affected');
+
+  await visit('/article');
+  await here.check(); await wait(200);
+  await page.mouse.move(CONTENT, 300); await wait(100);
+  await hover(); assert.ok(await isShown(), 'back on');
+  assert.equal(await badge(), '');
+  await here.uncheck(); await wait(100);
+  await popup.getByRole('button', { name: 'Reset to defaults' }).click(); await wait(200);
+  assert.ok(await here.isChecked());
+  await popup.close();
+});
+
+test('on pages without Scrollmap, the popup has no switch for the site', async () => {
+  const popup = await context.newPage();
+  await popup.goto(`${worker.url().split('/src/')[0]}/src/popup/popup.html`);
+  await popup.getByLabel('Transparency').waitFor(); await wait(200);
+  assert.equal(await popup.getByText('Show on').isVisible(), false);
+  await popup.close();
+  await page.bringToFront();
 });
 
 test('setting: the glass look differs, and its gap to the scrollbar can be crossed', async () => {

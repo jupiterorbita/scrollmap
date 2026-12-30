@@ -18,7 +18,11 @@ when to show    the open map  Drawing    what to read,   turns content
 3. **Painter** paints the visible tiles onto small canvases. While scrolling, finished tiles only slide.
 4. When the page changes, **Drawings** reads just the *bands* that changed, at most once per "Update the map" interval, and Minimap paints those again.
 
-A **band** is a strip of the map 40 pixels high. If a band that is off-screen suddenly has no content, the app has unloaded it, and the old version is kept. That is how the map remembers long chats and lists. The reasoning behind this is in [docs/v2-plan.md](docs/v2-plan.md).
+A **band** is a strip of the map 40 pixels high. If a band that is off-screen suddenly has no content, the app has unloaded it, and the old version is kept. That is how the map remembers long chats and lists.
+
+**Finder** and **WayBack** work the same way, on the side: Minimap shows their results on top of the picture.
+
+The reasoning behind the bands is in [docs/v2-plan.md](docs/v2-plan.md).
 
 ## Where things are
 
@@ -32,9 +36,12 @@ A **band** is a strip of the map 40 pixels high. If a band that is off-screen su
 | `src/content/minimap.js` | The open map: tiles, position, click and drag, section label |
 | `src/content/drawings.js` | Keeps each drawing up to date: what to read, and when |
 | `src/content/drawing.js` | The data: bands, shapes, headings, and the rule for remembering |
+| `src/content/finder.js` | Finds the selected text on the page |
+| `src/content/way-back.js` | Remembers where the user was before a jump |
 | `src/content/map-element.js` | Its HTML and CSS |
 | `src/content/page-reader.js` | Page content to shapes |
 | `src/content/painter.js` | Shapes to pixels |
+| `src/content/walking.js` | What page-reader and finder share: going through a page, in slices |
 | `src/content/thumbnails.js` | Shrinks images |
 | `src/content/scrollers.js` | Finds scrollable areas and their scrollbars |
 | `src/content/colors.js` | Colour helpers |
@@ -68,7 +75,7 @@ Record it in `Pass.visit()` in `page-reader.js`. If no existing `Shape` kind fit
 
 - **Do nothing until the first hover.** Only `triggers.js` runs all the time, at most once per frame.
 - **Read as little as possible.** A small change must not cause a full read; `npm run speed` shows if it does.
-- **PageReader only reads.** Changing the page while reading it forces repeated layouts, which is slow.
+- **PageReader and Finder only read.** Changing the page while reading it forces repeated layouts, which is slow.
 - **Long work is sliced** with `scheduler.yield()`. Refreshes run at background priority.
 - **Scrolling only changes transforms.** Do not repaint tiles on scroll.
 - **Defaults do not change behaviour** for people who already use the extension.

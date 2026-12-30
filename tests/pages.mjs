@@ -8,6 +8,16 @@ const many = (n, make) => Array.from({ length: n }, (_, i) => make(i)).join('');
 
 const BASE = '<!doctype html><meta charset="utf-8"><style>*{box-sizing:border-box}body{margin:0;font:17px/1.6 sans-serif;color:#222;background:#fdfcf9}';
 
+const findable = (n) => {
+  const special = {
+    3: 'A lighthouse at the start.', 20: 'Under the LIGHTHOUSE, at noon.', 40: 'By the lighthouse again.', 50: 'A light<b>house</b> in two parts.',
+    10: '<span hidden>lighthouse</span>', 11: '<span style="visibility:hidden">lighthouse</span>', 12: '<details><summary>More</summary>lighthouse</details>',
+    13: '<span style="position:absolute;width:1px;height:1px;overflow:hidden">lighthouse</span>', 14: 'light</p><p>house',
+  };
+  return `${BASE}</style><header style="position:fixed;top:0;left:0">lighthouse</header>
+    ${many(n, (i) => `${i % 10 ? '' : `<h2>Part ${i / 10}</h2>`}<p id="p${i}">${special[i] || text(80)}</p>`)}`;
+};
+
 export const PAGES = {
   '/article': `${BASE}
     nav{position:sticky;top:0;background:#14213d;color:#fff;padding:16px}
@@ -51,6 +61,16 @@ export const PAGES = {
   // Chrome puts the scrollbar of a right-to-left panel on its left.
   '/rtl': `${BASE} #box{position:absolute;left:200px;top:50px;width:700px;height:600px;overflow:auto;border:3px solid #999}</style>
     <div id="box" dir="rtl">${many(30, (i) => `<h2>Part ${i}</h2><p>${text(80)}</p>`)}</div>`,
+
+  // "lighthouse" can be seen four times. The others are hidden, float over the page, or are two words.
+  '/find': findable(60),
+  '/find-long': findable(400),
+
+  // A photo and a drawing, each partly cut off by its frame, with text below.
+  '/pictures': `${BASE} .frame{height:500px;overflow:hidden} .frame *{width:100%;height:900px;display:block}</style>
+    <div class="frame"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='300'%3E%3Crect width='400' height='300' fill='%23102080'/%3E%3C/svg%3E"></div>
+    <div class="frame"><canvas id="c" width="400" height="300"></canvas></div>${many(40, () => `<p>${text(80)}</p>`)}
+    <script>const x = c.getContext('2d'); x.fillStyle = '#800'; x.fillRect(0, 0, 400, 300);</script>`,
 
   '/short': `${BASE}</style><p>Nothing to scroll.</p>`,
 

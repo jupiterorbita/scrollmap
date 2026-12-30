@@ -7,10 +7,14 @@
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
-  <!-- popup.js fills both containers from the list in shared/settings.js -->
+  <!-- popup.js fills #master and #settings from the list in shared/settings.js -->
   <header>
     <img src="../../icons/icon-48.png" alt="" width="24" height="24">
     <div id="master"></div>
+    <div id="site" class="setting" hidden>
+      <label for="site-switch">Show on <span></span></label>
+      <input id="site-switch" type="checkbox" role="switch">
+    </div>
   </header>
   <fieldset id="settings"><legend class="hidden">Settings</legend></fieldset>
   <footer><button id="reset" type="button">Reset to defaults</button></footer>

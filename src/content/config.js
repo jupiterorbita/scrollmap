@@ -27,6 +27,17 @@ const CONFIG = Object.freeze({
   MAX_CHANGES: 300,           // more changed elements than this: read everything
   FORGET_AFTER: 30000,        // closed for this long: free the map's memory
 
+  // Find on the map
+  FIND_LENGTH: [2, 100],      // letters; shorter is everywhere, longer is a passage and not a search
+  FIND_DELAY: 150,            // ms; a selection has to rest this long
+  FIND_AGAIN_EVERY: 3000,     // ms, at most, while the page keeps changing
+  MAX_MATCHES: 2000,
+  MARK: '#ff9500',            // stands out on light and dark pages, and next to the blue box
+  MARK_LANE: 6,               // px; strip with the matches of the whole page, on maps that slide
+
+  // Way back
+  STAY: 5000,                 // ms; jumps closer together than this count as one
+
   // Drawing
   BAND_HEIGHT: 40,            // px of map; the unit of reading and remembering (drawing.js)
   BANDS_PER_TILE: 10,         // one canvas per tile

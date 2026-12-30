@@ -32,6 +32,7 @@
  * @property {string} refresh
  * @property {string} look
  * @property {string} animation
+ * @property {string[]} offSites  Not in DEFINITIONS: a list, with a switch of its own in the popup.
  */
 
 const Settings = (() => {
@@ -60,7 +61,7 @@ const Settings = (() => {
       type: 'toggle',
       default: false,
       label: 'Show while scrolling',
-      help: 'Also show the map when you use the mouse wheel or trackpad.',
+      help: 'Also with the wheel or trackpad.',
     },
     {
       // Milliseconds between redraws while the page keeps changing, or 'static'.
@@ -76,7 +77,7 @@ const Settings = (() => {
         {
           value: 'static',
           label: 'Never (static)',
-          note: 'The map is drawn once per page. Parts that load later are only marked, not drawn, until you reload.',
+          note: 'Drawn once per page. What loads later is only marked, until you reload.',
         },
       ],
     },
@@ -107,7 +108,7 @@ const Settings = (() => {
   const defaults = Object.fromEntries(DEFINITIONS.map((d) => [d.key, d.default]));
 
   /** Always holds valid values: the defaults until load() finishes, then the saved ones. */
-  const values = /** @type {SettingValues} */ ({ ...defaults });
+  const values = /** @type {SettingValues} */ ({ ...defaults, offSites: [] });
 
   /** @type {((values: SettingValues) => void)[]} */
   const listeners = [];
@@ -124,10 +125,21 @@ const Settings = (() => {
     return value;
   }
 
+  const cleanSites = (/** @type {unknown} */ list) => (Array.isArray(list) ? list.filter((site) => typeof site === 'string') : []);
+
+  /** The site this page is on; empty for files on the computer. "www.example.com" is the same as "example.com". */
+  const HERE = location.hostname.replace(/^www\./, '');
+  const isOffFor = (/** @type {string} */ site) => values.offSites.includes(site);
+  const isOnHere = () => values.enabled && !isOffFor(HERE);
+
+  /** @param {string} site @param {boolean} isOff */
+  const setOffFor = (site, isOff) => chrome.storage.local.set({ offSites: values.offSites.filter((s) => s !== site).concat(isOff ? site : []) });
+
   /** Read the saved values. Call once before using `values`. */
   async function load() {
-    const saved = await chrome.storage.local.get(defaults);
+    const saved = await chrome.storage.local.get({ ...defaults, offSites: [] });
     for (const d of DEFINITIONS) values[d.key] = clean(d, saved[d.key]);
+    values.offSites = cleanSites(saved.offSites);
     return values;
   }
 
@@ -141,7 +153,10 @@ const Settings = (() => {
   /** @param {string} key @param {boolean|number|string} value */
   const save = (key, value) => chrome.storage.local.set({ [key]: value });
 
-  const reset = () => chrome.storage.local.set(defaults);
+  async function reset() {
+    await chrome.storage.local.remove('offSites');
+    await chrome.storage.local.set(defaults);
+  }
 
   /**
    * Run a callback whenever a setting changes, in any tab or in the popup.
@@ -154,8 +169,9 @@ const Settings = (() => {
     for (const d of DEFINITIONS) {
       if (d.key in changes) values[d.key] = clean(d, changes[d.key].newValue);
     }
+    if (changes.offSites) values.offSites = cleanSites(changes.offSites.newValue);
     for (const callback of listeners) callback(values);
   });
 
-  return { DEFINITIONS, values, load, save, reset, upgrade, onChange };
+  return { DEFINITIONS, values, load, save, reset, upgrade, onChange, HERE, isOffFor, isOnHere, setOffFor };
 })();

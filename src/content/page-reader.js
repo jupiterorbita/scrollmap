@@ -9,18 +9,12 @@
  */
 
 const PageReader = (() => {
-  const SKIPPED_TAGS = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'HEAD', 'LINK', 'META', 'BR', 'OPTION', 'SOURCE', 'TRACK', 'AREA', 'MAP']);
   const PICTURE_TAGS = new Set(['IMG', 'VIDEO', 'CANVAS']);
   const FRAME_TAGS = new Set(['IFRAME', 'EMBED', 'OBJECT']);
   const HEADING = /^H[1-6]$/;
   const SVG_SHAPES = 'rect,circle,ellipse,path,polygon,text,image';
   const { isClear, listIn } = Colors;
-
-  /** The part of a rectangle inside a clip. w or h is 0 or less if nothing is left. */
-  function cut(x, y, w, h, /** @type {Clip} */ clip) {
-    const left = Math.max(x, clip.left), top = Math.max(y, clip.top);
-    return { x: left, y: top, w: Math.min(x + w, clip.right) - left, h: Math.min(y + h, clip.bottom) - top };
-  }
+  const { SKIPPED_TAGS, cut } = Walking;
 
   const overlaps = (x, y, w, h, /** @type {Clip} */ clip) =>
     w > 0 && h > 0 && x < clip.right && x + w > clip.left && y < clip.bottom && y + h > clip.top;
@@ -100,7 +94,7 @@ const PageReader = (() => {
       }
 
       const rect = el.getBoundingClientRect();
-      if (style.position === 'sticky' && !isStart) shiftY += this.unstick(el, rect, style);
+      if (style.position === 'sticky' && !isStart) shiftY += Walking.unstick(el, rect, style);
       const x = rect.left + this.originX, y = rect.top + this.originY + shiftY;
       const { width: w, height: h } = rect;
 
@@ -128,8 +122,7 @@ const PageReader = (() => {
       } else if (el.tagName === 'svg') return;
 
       // Whatever this element cuts off is not visible on the page either.
-      const clips = style.overflowX !== 'visible' && style.display !== 'inline' && style.display !== 'contents';
-      if (clips && !isStart && el !== document.body) {
+      if (Walking.clips(style) && !isStart && el !== document.body) {
         const area = cut(x, y, w, h, clip);
         if (area.w <= 0 || area.h <= 0) return;
         clip = { left: area.x, top: area.y, right: area.x + area.w, bottom: area.y + area.h };
@@ -137,7 +130,7 @@ const PageReader = (() => {
 
       if (HEADING.test(el.tagName) && isVisible && h > 8 && y >= this.top && y < this.bottom) this.addHeading(el, y);
 
-      const children = this.childrenOf(el);
+      const children = Walking.childrenOf(el);
       // Pushed in reverse, so that they are visited, and later painted, in page order.
       for (let i = children.length - 1; i >= 0; i--) {
         if (children[i].nodeType === Node.ELEMENT_NODE) this.stack.push({ el: /** @type {Element} */ (children[i]), shiftY, clip });
@@ -152,29 +145,6 @@ const PageReader = (() => {
     addHeading(el, y) {
       const text = el.textContent.replace(/\s+/g, ' ').trim().slice(0, 120);
       if (text) (this.bands[this.drawing.bandAt(y)] ||= new Band()).headings.push({ y, text });
-    }
-
-    /** Children as displayed, so web components are read the way the user sees them. */
-    childrenOf(/** @type {Element} */ el) {
-      const shadow = el instanceof HTMLElement ? chrome.dom.openOrClosedShadowRoot(el) : null;
-      if (shadow) return shadow.childNodes;
-      if (el instanceof HTMLSlotElement) {
-        const assigned = el.assignedNodes();
-        if (assigned.length) return assigned;
-      }
-      return el.childNodes;
-    }
-
-    /** How far to move a stuck header, so it is drawn at its home instead of where the reader is. */
-    unstick(/** @type {Element} */ el, /** @type {DOMRect} */ rect, /** @type {CSSStyleDeclaration} */ style) {
-      const parent = Scrollers.parentOf(el)?.getBoundingClientRect();
-      if (!parent || style.top === 'auto') return 0;
-      let home = parent.top;
-      const before = el.previousElementSibling?.getBoundingClientRect();
-      const isAbove = before && before.height && before.right > rect.left + 1 && before.left < rect.right - 1;
-      if (isAbove) home = before.bottom;
-      home += parseFloat(style.marginTop) || 0;
-      return home < rect.top - 1 ? home - rect.top : 0;
     }
 
     addBackground(area, /** @type {CSSStyleDeclaration} */ style) {
@@ -272,8 +242,6 @@ const PageReader = (() => {
     }
   }
 
-  const nextFrame = () => new Promise((resolve) => { requestAnimationFrame(resolve); });
-
   /**
    * Read some bands of a scroller's content.
    *
@@ -285,19 +253,10 @@ const PageReader = (() => {
    *                                     (the returned promise then rejects with an AbortError).
    * @returns {Promise<Band[]>}
    */
-  function read(scroller, drawing, range, { signal }) {
-    return scheduler.postTask(async () => {
-      const pass = new Pass(scroller, drawing, range);
-      while (pass.runSlice()) {
-        // Slices straight after each other crowd out the page's own frames, so wait for one.
-        // At background priority the browser already sees to that.
-        if (signal.priority !== 'background') await nextFrame();
-        await scheduler.yield();     // keeps the priority and signal of this task
-        pass.updateOrigin();
-      }
-      return pass.bands;
-    }, { signal });
+  async function read(scroller, drawing, range, { signal }) {
+    const pass = await Walking.inSlices(() => new Pass(scroller, drawing, range), signal);
+    return pass.bands;
   }
 
-  return { read, cut };
+  return { read };
 })();

@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.0.0 (2026-12-30)
+
+- **Find on the map.** Select a word or phrase on the page, then open the map: every place it occurs is marked in orange, with the number of matches. On pages too long for the map, a strip along its edge shows the matches of the whole page. Click a mark to go there.
+- **The way back.** After you jump with the map or the scrollbar, an arrow on the map marks where you were. Click it to return. Several quick jumps in a row count as one.
+- **Off for one site.** A switch in the popup hides Scrollmap on the site you are on.
+- Text inside closed "Details" folds is no longer drawn on the map.
+
 ## 2.1.0 (2026-12-30)
 
 - The map works inside dialogs: clicking it used to do nothing.

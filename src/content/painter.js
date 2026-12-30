@@ -147,7 +147,7 @@ const Painter = (() => {
     },
 
     picture(ctx, shape, s, job) {
-      const area = PageReader.cut(shape.x, shape.y, shape.w, shape.h, shape.clip);
+      const area = Walking.cut(shape.x, shape.y, shape.w, shape.h, shape.clip);
       if (area.w <= 0 || area.h <= 0) return;
       const { el } = shape;
       const ownWidth = el.naturalWidth || el.videoWidth || el.width;
