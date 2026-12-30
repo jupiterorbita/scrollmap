@@ -4,7 +4,7 @@
  * The map lives in a closed shadow root, so tests look at it the way a user does: whether it
  * is there (`isShown`) and what it looks like (`picture`).
  */
-import { after, before, beforeEach, test } from 'node:test';
+import { after, afterEach, before, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import path from 'node:path';
@@ -14,7 +14,9 @@ import { PAGES } from './pages.mjs';
 const EXTENSION = path.resolve(import.meta.dirname, '..');
 const BAR = 1393, MAP = 1330, CONTENT = 600;     // x positions in a 1400px window
 
-let server, origin, context, worker, page;
+let server, origin, context, worker, page, session;
+/** Where the extension's own scripts run in the page; null until they are there. */
+let extensionWorld = null;
 const errors = [];
 
 before(async () => {
@@ -33,6 +35,10 @@ before(async () => {
   worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker');
   page = await context.newPage();
   page.on('pageerror', (e) => errors.push(e.message));
+  session = await context.newCDPSession(page);
+  session.on('Runtime.executionContextsCleared', () => { extensionWorld = null; });
+  session.on('Runtime.executionContextCreated', ({ context: world }) => { if (world.origin.startsWith('chrome-extension:')) extensionWorld = world.id; });
+  await session.send('Runtime.enable');
 });
 after(async () => {
   await context?.close();
@@ -44,9 +50,26 @@ beforeEach(async () => {
   await worker.evaluate(() => chrome.storage.local.clear());
 });
 
+afterEach(() => page.mouse.up());      // a failed drag must not fail every test after it
+
 const wait = (ms) => page.waitForTimeout(ms);
 const set = (values) => worker.evaluate((v) => chrome.storage.local.set(v), values);
-const visit = async (address) => { await page.goto(origin + address); await wait(250); };
+/**
+ * Chrome may start the extension a while after the page has loaded, and tests move the mouse only
+ * once. main.js asks for the settings before this does, so it has its answer, and listens, first.
+ */
+const extensionStarts = async () => {
+  for (let i = 0; i < 100; i++, await wait(50)) {
+    if (!extensionWorld) continue;
+    const { result } = await session.send('Runtime.evaluate', {
+      contextId: extensionWorld, awaitPromise: true, returnByValue: true,
+      expression: "typeof Triggers === 'object' && Settings.load().then(() => true)",
+    });
+    if (result.value === true) return;
+  }
+  throw new Error('Scrollmap did not start on this page');
+};
+const visit = async (address) => { await page.goto(origin + address); await extensionStarts(); await wait(250); };
 const isShown = () => page.evaluate(() => Boolean(document.querySelector('scroll-map:popover-open')));
 const scrollTop = (selector) => page.evaluate((s) => Math.round((s ? document.querySelector(s) : document.scrollingElement).scrollTop), selector);
 const picture = async () => (await page.screenshot({ clip: { x: 1266, y: 0, width: 118, height: 60 } })).toString('base64');
@@ -286,6 +309,7 @@ test('the popup saves every setting and turns Scrollmap off and on', async () =>
   popup.on('pageerror', (e) => errors.push(e.message));
   await popup.goto(`${worker.url().split('/src/')[0]}/src/popup/popup.html`);
   const saved = () => worker.evaluate(() => chrome.storage.local.get());
+  await popup.evaluate(() => Settings.load().then(() => {}));     // by then the popup has shown them
 
   await popup.getByLabel('Transparency').fill('30');
   await popup.getByLabel('Show while scrolling').check();
